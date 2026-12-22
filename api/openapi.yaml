@@ -1,0 +1,785 @@
+openapi: 3.1.0
+info:
+  title: RAHAT-SETU v2.1 API
+  version: 2.1.0
+  summary: Non-MDSW Emergency Trauma Logistics, Commit-Reveal Rah-Veer & eDAR SLA Bridge
+  description: |
+    REST API (`/v2`) for **RAHAT-SETU v2.1** (`Road Safety Innovation Challenge & Hackathon 2027`,
+    IIT Madras CoERS x PanIIT Odisha — Team Savyasachi).
+    Explicit boundary: `mdsw_boundary: logistics_only` (outside CDSCO/MD/GD/MDSW/01/2026).
+    All wire frames follow `RS2` GSM-7 ASCII `<160B` (`CR` 80B / `2G-TXT` 38B / `RV-SMS` 32B / `AK` 65B / `SL` 62B).
+  contact:
+    name: Team Savyasachi (Rishabh Shah, Suraj Saggam, Anuj Pethe)
+    url: https://github.com/team-savyasachi/rahat-setu
+  license:
+    name: MIT
+    identifier: MIT
+
+servers:
+  - url: http://localhost:8000/v2
+    description: MVP (Hackathon local zero-internet server)
+  - url: https://api-pilot.rahatsetu.odisha.gov.in/v2
+    description: v1 (90-day pilot — AWS ap-south-1 / NIC MeghRaj placeholder)
+
+tags:
+  - name: Incidents
+    description: Crash commitments (F-01, F-04), single-use reveal, and paramedic verification (F-10)
+  - name: SMS
+    description: GSM-7 <160B inbound webhook codec (F-01)
+  - name: Routing
+    description: Deterministic non-ML capability-gated ETDC scorer (F-05, M-01)
+  - name: Hospitals
+    description: Hospital registry, Arogya Mitra 1-tap ACK, and 4h pulse heartbeat (F-06, F-11)
+  - name: eDAR & FHIR
+    description: Police 24h/48h SLA auth and minimized NRCeS FHIR R4 export (F-08, F-09)
+  - name: Audit
+    description: Hash-chained tamper-evident timeline (F-14)
+  - name: System
+    description: Health and non-MDSW boundary check
+
+paths:
+  /incidents/commit:
+    post:
+      operationId: api01CommitIncident
+      summary: API-01 Register crash commitment (zero raw PIN / MSISDN)
+      tags: [Incidents]
+      security:
+        - gatewayMTLS: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidentCommitRequest'
+            example:
+              commit_hash: "396cfedb44971d30c330a3350e23ca85d34cf09450f4d56353d7bd3efaeea92c"
+              commit_prefix: "396cfedb44971d30c330a335"
+              msisdn_hmac: "a8f3d901c2b7e5f61234567890abcdef1234567890abcdef1234567890abcdef"
+              ingress_mode: "IVR_2G"
+              lat: 21.8832
+              lon: 84.9381
+              digipin: "2M2-KC6-K2TM"
+              triage_flags: { M: "M2", H: "H0", B: "B1", U: "U1" }
+              event_ts: 1797961200
+              cr_frame_raw: "RS2|CR|396cfedb44971d30c330a335|21.8832,84.9381|2M2KC6K2TM|M2|H0|B1|U1|T6b2ab5f0"
+      responses:
+        '201':
+          description: Commitment created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentCommitResponse'
+        '200':
+          description: Deduplicated within (+/-500m, +/-15min) or idempotency replay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentCommitResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /sms/inbound:
+    post:
+      operationId: api02InboundSms
+      summary: API-02 Parse GSM-7 ASCII <160B (2G-TXT, RV-SMS, AK) and strip raw PIN
+      tags: [SMS]
+      security:
+        - hmacSignature: []
+        - gatewayMTLS: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SmsInboundRequest'
+            example:
+              provider_msg_id: "exo_20261222_99182"
+              sender_hmac: "a8f3d901c2b7e5f61234567890abcdef1234567890abcdef1234567890abcdef"
+              body: "RS2 21.8832 84.9381 M2 H0 B1 U1 849217"
+              received_at: "2026-12-22T17:40:00Z"
+      responses:
+        '202':
+          description: Frame parsed, PIN stripped in memory, downstream action queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmsInboundResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /routing/etdc:
+    post:
+      operationId: api03ComputeEtdc
+      summary: API-03 Rank candidate hospitals with capability gate & 108 transfer-ban penalty
+      tags: [Routing]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EtdcRouteRequest'
+            example:
+              incident_id: "OD-SNG-26-08841"
+              lat: 21.8832
+              lon: 84.9381
+              district_code: "SNG"
+              triage_flags: { M: "M2", H: "H0", B: "B1", U: "U1" }
+              stale_override_pct: 0.0
+              speed_mult: 1.0
+      responses:
+        '200':
+          description: Ranked hospital list (deterministic non-ML M-01)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EtdcRouteResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /hospitals/{id}/ack:
+    post:
+      operationId: api04HospitalAck
+      summary: API-04 Arogya Mitra 1-tap accept/decline (90s web / 180s SMS cascade)
+      tags: [Hospitals]
+      security:
+        - bearerAuth: []
+        - hmacSignature: []
+      parameters:
+        - $ref: '#/components/parameters/HospitalIdPath'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HospitalAckRequest'
+            example:
+              incident_id: "OD-SNG-26-08841"
+              decision: "ACCEPTED"
+              channel: "WEB"
+              ct_available: true
+              icu_free: 4
+              ot_ready: true
+              gjay_active: true
+              pmrahat_active: true
+              decline_reason_code: null
+      responses:
+        '200':
+          description: ACK recorded and AK GSM-7 frame generated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HospitalAckResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /hospitals/{id}/pulse:
+    post:
+      operationId: api05HospitalPulse
+      summary: API-05 1-tap shift heartbeat resetting 4h TTL freshness decay
+      tags: [Hospitals]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/HospitalIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HospitalPulseRequest'
+            example:
+              has_ct_24x7: true
+              icu_free: 4
+              ct_queue_min: 6
+              blood_bank_ok: true
+      responses:
+        '200':
+          description: Pulse accepted; 4h freshness window reset
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HospitalPulseResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /incidents/{id}/reveal:
+    post:
+      operationId: api06RevealCommit
+      summary: API-06 Single-use atomic Rah-Veer reveal (reveal_tries <= 5)
+      tags: [Incidents]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IncidentIdPath'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevealRequest'
+            example:
+              mode: "MODE_A_2G"
+              pin_6: "849217"
+              salt_64b: null
+              helper_ref_token: "rv_tok_masked_9921"
+      responses:
+        '200':
+          description: Reveal verified; Rah-Veer claim queued & eDAR SLA started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevealResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '423':
+          description: Reveal locked after 5 failed attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /incidents/{id}/verify-dropoff:
+    post:
+      operationId: api07VerifyDropoff
+      summary: API-07 2s paramedic arrival check (CT worked / gate turn-away)
+      tags: [Incidents]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IncidentIdPath'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyDropoffRequest'
+            example:
+              hospital_id: "JPRKL01"
+              ct_worked: true
+              turned_away: false
+              notes_code: null
+      responses:
+        '201':
+          description: Verification recorded; triggers reroute + SHAS/CGRMS flag if turned_away
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyDropoffResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /edar/{id}/authenticate:
+    post:
+      operationId: api08AuthenticateEdar
+      summary: API-08 Police SI authentication before 24h/48h SLA lapse
+      tags: [eDAR & FHIR]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IncidentIdPath'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EdarAuthRequest'
+            example:
+              station_code: "PS:LAHN"
+              edar_ref_id: "eDAR-OD-SNG-2026-00412"
+              scene_corroborated: true
+              notes: "2W vs tipper confirmed at NH-143 Rajamunda"
+      responses:
+        '200':
+          description: eDAR authentication recorded; unlocks PM-RAHAT Days 2-7
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EdarAuthResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /fhir/{id}/bundle:
+    get:
+      operationId: api09GetFhirBundle
+      summary: API-09 Export minimized NRCeS FHIR R4 + eDAR + TMS 2.0 JSON bundle
+      tags: [eDAR & FHIR]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IncidentIdPath'
+      responses:
+        '200':
+          description: Validated NRCeS FHIR R4 bundle (excludes helper commit_hash/msisdn_hmac)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FhirExportResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /audit/{id}/timeline:
+    get:
+      operationId: api10GetAuditTimeline
+      summary: API-10 Verify & return hash-chained event trail (CERT-In 180d)
+      tags: [Audit]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IncidentIdPath'
+      responses:
+        '200':
+          description: Ordered audit events and chain verification result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditTimelineResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /hospitals:
+    get:
+      operationId: api11ListHospitals
+      summary: API-11 List seeded Sundargarh/Khordha hospitals with freshness status
+      tags: [Hospitals]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: district_code
+          in: query
+          schema:
+            type: string
+            enum: [SNG, KHD]
+        - name: has_ct_24x7
+          in: query
+          schema:
+            type: boolean
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paginated hospital list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HospitalListResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /health:
+    get:
+      operationId: api12HealthCheck
+      summary: API-12 Liveness, DB check, and non-MDSW boundary metadata
+      tags: [System]
+      security: []
+      responses:
+        '200':
+          description: Service healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: RS256 OIDC JWT in v1; HS256 local demo JWT in MVP
+    gatewayMTLS:
+      type: mutualTLS
+      description: Client certificate issued to telecom/DLT gateway (v1)
+    hmacSignature:
+      type: apiKey
+      in: header
+      name: X-Signature
+      description: HMAC-SHA256 signature over raw body using aggregator webhook secret
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Client-generated unique key (1-64 ASCII chars, 24h TTL) to guarantee safe retries
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+        pattern: '^[A-Za-z0-9_.:-]+$'
+    IncidentIdPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 20
+        pattern: '^OD-[A-Z]{3}-\d{2}-\d{5}$'
+        examples: ["OD-SNG-26-08841"]
+    HospitalIdPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 16
+        examples: ["JPRKL01"]
+
+  responses:
+    BadRequest:
+      description: Invalid frame or malformed request
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+    Unauthorized:
+      description: Missing or invalid credentials
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+    Forbidden:
+      description: Role unauthorized or commit reveal mismatch
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+    NotFound:
+      description: Resource not found
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+    Conflict:
+      description: Duplicate commit, already revealed, or expired offer
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+    Unprocessable:
+      description: Validation error
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+    RateLimited:
+      description: Rate limit exceeded
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+    ServiceUnavailable:
+      description: Downstream dependency unavailable
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            request_id: { type: string }
+            details:
+              type: object
+              additionalProperties: true
+
+    TriageFlags:
+      type: object
+      description: Non-diagnostic logistics indicators only (no clinical diagnosis)
+      required: [M, H, B, U]
+      properties:
+        M: { type: string, enum: [M0, M1, M2, M3] }
+        H: { type: string, enum: [H0, H1] }
+        B: { type: string, enum: [B0, B1] }
+        U: { type: string, enum: [U0, U1] }
+
+    IncidentCommitRequest:
+      type: object
+      required: [commit_hash, msisdn_hmac, ingress_mode, lat, lon, triage_flags, event_ts]
+      properties:
+        commit_hash: { type: string, pattern: '^[0-9a-f]{64}$' }
+        commit_prefix: { type: string, pattern: '^[0-9a-f]{24}$' }
+        msisdn_hmac: { type: string, pattern: '^[0-9a-f]{64}$' }
+        ingress_mode: { type: string, enum: [IVR_2G, SMS_2G, RAKSHAK_APP, CAD_108] }
+        lat: { type: number, minimum: -90, maximum: 90 }
+        lon: { type: number, minimum: -180, maximum: 180 }
+        digipin: { type: [string, 'null'], pattern: '^[2-9CFJKLMPT]{3}-?[2-9CFJKLMPT]{3}-?[2-9CFJKLMPT]{4}$' }
+        triage_flags: { $ref: '#/components/schemas/TriageFlags' }
+        event_ts: { type: integer, description: Unix epoch seconds }
+        cr_frame_raw: { type: [string, 'null'], maxLength: 160 }
+
+    IncidentCommitResponse:
+      type: object
+      required: [incident_id, temp_victim_uuid, digipin, severity_tier, reveal_state, deduped, auth_window_hr, created_at]
+      properties:
+        incident_id: { type: string }
+        temp_victim_uuid: { type: string, format: uuid }
+        digipin: { type: string }
+        severity_tier: { type: string, enum: [RED, AMBER] }
+        reveal_state: { type: string, enum: [COMMITTED, REVEALED, LOCKED] }
+        deduped: { type: boolean }
+        auth_window_hr: { type: integer, enum: [24, 48] }
+        created_at: { type: string, format: date-time }
+
+    SmsInboundRequest:
+      type: object
+      required: [provider_msg_id, sender_hmac, body, received_at]
+      properties:
+        provider_msg_id: { type: string, maxLength: 64 }
+        sender_hmac: { type: string, pattern: '^[0-9a-f]{64}$' }
+        body: { type: string, maxLength: 160, description: GSM-7 ASCII payload only }
+        received_at: { type: string, format: date-time }
+
+    SmsInboundResponse:
+      type: object
+      required: [frame_type, ascii_bytes, gsm7_septets, pin_stripped, status]
+      properties:
+        frame_type: { type: string, enum: [CR, 2G_TXT, RV_SMS, AK] }
+        ascii_bytes: { type: integer, maximum: 160 }
+        gsm7_septets: { type: integer, maximum: 160 }
+        pin_stripped: { type: boolean, const: true }
+        incident_id: { type: [string, 'null'] }
+        status: { type: string }
+        outbound_receipt: { type: [string, 'null'] }
+
+    EtdcRouteRequest:
+      type: object
+      required: [lat, lon, district_code, triage_flags]
+      properties:
+        incident_id: { type: [string, 'null'] }
+        lat: { type: number, minimum: -90, maximum: 90 }
+        lon: { type: number, minimum: -180, maximum: 180 }
+        district_code: { type: string, enum: [SNG, KHD] }
+        triage_flags: { $ref: '#/components/schemas/TriageFlags' }
+        stale_override_pct: { type: number, minimum: 0, maximum: 1, default: 0 }
+        speed_mult: { type: number, minimum: 0.2, maximum: 1.5, default: 1.0 }
+
+    EtdcCandidate:
+      type: object
+      required: [hospital_id, name, drive_min, ct_queue_min, second_xfer_min, admin_min, etdc_min, freshness_weight, decision, is_simulated_seed]
+      properties:
+        hospital_id: { type: string }
+        name: { type: string }
+        drive_min: { type: number }
+        ct_queue_min: { type: number }
+        second_xfer_min: { type: number }
+        admin_min: { type: number }
+        etdc_min: { type: number }
+        freshness_weight: { type: number }
+        decision: { type: string, enum: [WINNER, BACKUP_2, BACKUP_3, REJECT] }
+        skip_reason: { type: [string, 'null'] }
+        is_simulated_seed: { type: boolean }
+
+    EtdcRouteResponse:
+      type: object
+      required: [mdsw_boundary, hard_gate_applied, routing_source, recommended_hospital_id, summary_line, candidates]
+      properties:
+        incident_id: { type: [string, 'null'] }
+        mdsw_boundary: { type: string, const: logistics_only }
+        hard_gate_applied: { type: array, items: { type: string } }
+        routing_source: { type: string, enum: [osrm_live, corridor_matrix_fallback, haversine_fallback] }
+        recommended_hospital_id: { type: string }
+        summary_line: { type: string }
+        candidates: { type: array, items: { $ref: '#/components/schemas/EtdcCandidate' } }
+
+    HospitalAckRequest:
+      type: object
+      required: [incident_id, decision, channel, ct_available, icu_free, ot_ready, gjay_active, pmrahat_active]
+      properties:
+        incident_id: { type: string }
+        decision: { type: string, enum: [ACCEPTED, DECLINED] }
+        channel: { type: string, enum: [WEB, SMS, IVR] }
+        ct_available: { type: boolean }
+        icu_free: { type: integer, minimum: 0 }
+        ot_ready: { type: boolean }
+        gjay_active: { type: boolean }
+        pmrahat_active: { type: boolean }
+        decline_reason_code: { type: [string, 'null'], enum: [CT_DOWN, ICU_FULL, NO_TRAUMA_TEAM, OT_BUSY, null] }
+
+    HospitalAckResponse:
+      type: object
+      required: [offer_id, hospital_id, status, ak_frame, ack_latency_s, sla_target_s, acked_at]
+      properties:
+        offer_id: { type: string, format: uuid }
+        hospital_id: { type: string }
+        status: { type: string, enum: [ACCEPTED, DECLINED] }
+        ak_frame: { type: string, maxLength: 160 }
+        ack_latency_s: { type: integer }
+        sla_target_s: { type: integer, enum: [90, 180] }
+        acked_at: { type: string, format: date-time }
+
+    HospitalPulseRequest:
+      type: object
+      required: [has_ct_24x7, icu_free, ct_queue_min, blood_bank_ok]
+      properties:
+        has_ct_24x7: { type: boolean }
+        icu_free: { type: integer, minimum: 0 }
+        ct_queue_min: { type: integer, minimum: 0 }
+        blood_bank_ok: { type: boolean }
+
+    HospitalPulseResponse:
+      type: object
+      required: [hospital_id, last_pulse_at, ttl_expires_at, freshness_weight, trust_score]
+      properties:
+        hospital_id: { type: string }
+        last_pulse_at: { type: string, format: date-time }
+        ttl_expires_at: { type: string, format: date-time }
+        freshness_weight: { type: number }
+        trust_score: { type: number }
+
+    RevealRequest:
+      type: object
+      required: [mode]
+      properties:
+        mode: { type: string, enum: [MODE_A_2G, MODE_B_APP] }
+        pin_6: { type: [string, 'null'], pattern: '^\d{6}$' }
+        salt_64b: { type: [string, 'null'], pattern: '^[0-9a-f]{16,128}$' }
+        helper_ref_token: { type: [string, 'null'], maxLength: 64 }
+
+    RevealResponse:
+      type: object
+      required: [incident_id, reveal_state, claim_id, dec_status, year_seq, year_cap_limit, sla_due_at, auth_window_hr]
+      properties:
+        incident_id: { type: string }
+        reveal_state: { type: string, const: REVEALED }
+        claim_id: { type: string, format: uuid }
+        dec_status: { type: string, enum: [PENDING_DEC, CAP_EXCEEDED] }
+        year_seq: { type: integer, minimum: 1, maximum: 5 }
+        year_cap_limit: { type: integer, const: 5 }
+        sla_due_at: { type: string, format: date-time }
+        auth_window_hr: { type: integer, enum: [24, 48] }
+
+    VerifyDropoffRequest:
+      type: object
+      required: [hospital_id, ct_worked, turned_away]
+      properties:
+        hospital_id: { type: string }
+        ct_worked: { type: boolean }
+        turned_away: { type: boolean }
+        notes_code: { type: [string, 'null'], enum: [CT_DOWN, NO_BED, GATE_REFUSED, STAFF_UNAVAILABLE, null] }
+
+    VerifyDropoffResponse:
+      type: object
+      required: [verif_id, reroute_triggered, shas_cgrms_flag, submitted_at]
+      properties:
+        verif_id: { type: string, format: uuid }
+        reroute_triggered: { type: boolean }
+        shas_cgrms_flag: { type: boolean }
+        backup_hospital_id: { type: [string, 'null'] }
+        submitted_at: { type: string, format: date-time }
+
+    EdarAuthRequest:
+      type: object
+      required: [station_code, edar_ref_id, scene_corroborated]
+      properties:
+        station_code: { type: string, maxLength: 24 }
+        edar_ref_id: { type: string, maxLength: 48 }
+        scene_corroborated: { type: boolean }
+        notes: { type: [string, 'null'], maxLength: 280 }
+
+    EdarAuthResponse:
+      type: object
+      required: [incident_id, edar_status, authenticated_at, pmrahat_days_2_to_7, rahveer_dec_queue]
+      properties:
+        incident_id: { type: string }
+        edar_status: { type: string, const: AUTHENTICATED }
+        authenticated_at: { type: string, format: date-time }
+        pmrahat_days_2_to_7: { type: string, enum: [UNLOCKED, HELD] }
+        rahveer_dec_queue: { type: string, enum: [READY, HELD] }
+
+    FhirExportResponse:
+      type: object
+      required: [incident_id, fhir_bundle, edar_draft, tms2_draft]
+      properties:
+        incident_id: { type: string }
+        fhir_bundle:
+          type: object
+          required: [resourceType, type, entry]
+          properties:
+            resourceType: { type: string, const: Bundle }
+            type: { type: string, const: document }
+            identifier: { type: object }
+            entry:
+              type: array
+              items: { type: object }
+        edar_draft: { type: object, additionalProperties: true }
+        tms2_draft: { type: object, additionalProperties: true }
+
+    AuditEventItem:
+      type: object
+      required: [seq_id, actor_role, event_type, payload_hash, prev_hash, recorded_at]
+      properties:
+        seq_id: { type: integer }
+        actor_role: { type: string }
+        event_type: { type: string }
+        payload_hash: { type: string, pattern: '^[0-9a-f]{64}$' }
+        prev_hash: { type: string, pattern: '^[0-9a-f]{64}$' }
+        recorded_at: { type: string, format: date-time }
+
+    AuditTimelineResponse:
+      type: object
+      required: [incident_id, chain_valid, event_count, events]
+      properties:
+        incident_id: { type: string }
+        chain_valid: { type: boolean }
+        event_count: { type: integer }
+        events: { type: array, items: { $ref: '#/components/schemas/AuditEventItem' } }
+
+    HospitalSummary:
+      type: object
+      required: [hospital_id, name, district_code, ownership, lat, lon, has_ct_24x7, trauma_team, icu_free, ct_queue_min, gjay_empanelled, pmrahat_active, freshness_weight, trust_score, is_simulated_seed]
+      properties:
+        hospital_id: { type: string }
+        name: { type: string }
+        district_code: { type: string, enum: [SNG, KHD] }
+        ownership: { type: string, enum: [GOVT, GJAY_PVT, TRUST] }
+        lat: { type: number }
+        lon: { type: number }
+        has_ct_24x7: { type: boolean }
+        trauma_team: { type: boolean }
+        icu_free: { type: integer }
+        ct_queue_min: { type: integer }
+        gjay_empanelled: { type: boolean }
+        pmrahat_active: { type: boolean }
+        freshness_weight: { type: number }
+        trust_score: { type: number }
+        is_simulated_seed: { type: boolean }
+
+    HospitalListResponse:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/HospitalSummary' } }
+        next_cursor: { type: [string, 'null'] }
+
+    HealthResponse:
+      type: object
+      required: [status, version, db_backend, db_ok, mdsw_boundary, simulated_seed_active, timestamp]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        version: { type: string }
+        db_backend: { type: string, enum: [sqlite, postgresql] }
+        db_ok: { type: boolean }
+        mdsw_boundary: { type: string, const: logistics_only }
+        simulated_seed_active: { type: boolean }
+        timestamp: { type: string, format: date-time }
