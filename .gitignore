@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Env & secrets (NEVER commit!)
+.env
+.env.local
+*.pem
+*.key
+
+# Databases (runtime SQLite)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# Node / Frontend
+node_modules/
+apps/*/node_modules/
+apps/*/dist/
+*.tsbuildinfo
+
+# Generated temp / IDE
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,48 @@
+{
+  "NH143_LAHUNIPARA": {
+    "id": "NH143_LAHUNIPARA",
+    "label": "NH-143 · Lahunipara / Rajamunda (Sundargarh Mining Corridor)",
+    "district_code": "SNG",
+    "ps_code": "LAHN",
+    "ps_name": "Lahunipara PS",
+    "crash_lat": 21.8832,
+    "crash_lon": 84.9381,
+    "time_label": "23:10 IST · Dark highway, patchy 2G",
+    "story": "Unhelmeted 2W slides under coal tipper. Rider unresponsive, bleeding reported.",
+    "default_flags": { "moi": "M2", "helmet": "H0", "bleeding": "B1", "unresponsive": "U1" },
+    "corridor_drive_min": {
+      "CHCLAHN": 6.0,
+      "SDHBON1": 14.0,
+      "RGHKL01": 70.0,
+      "JPRKL01": 75.0,
+      "IGHRKL1": 78.0,
+      "VESRKL1": 74.0,
+      "CHCGNGP": 62.0,
+      "DHHSDGR": 115.0
+    },
+    "note": "Drive times illustrative (~53-54 km Lahunipara->Rourkela loaded ALS). Verify with CDMO Sundargarh pre-pilot."
+  },
+  "NH16_GANGAPADA": {
+    "id": "NH16_GANGAPADA",
+    "label": "NH-16 · Gangapada / Khordha Edge (Urban-Periurban Control)",
+    "district_code": "KHR",
+    "ps_code": "KHOR",
+    "ps_name": "Khordha Town PS",
+    "crash_lat": 20.2230,
+    "crash_lon": 85.6765,
+    "time_label": "21:40 IST · Heavy freight corridor",
+    "story": "Pedestrian struck near unlit crossing by speeding pickup. Bleeding & unresponsive reported.",
+    "default_flags": { "moi": "M1", "helmet": "H0", "bleeding": "B1", "unresponsive": "U1" },
+    "corridor_drive_min": {
+      "CHCKORD": 5.0,
+      "CHCJATN": 14.0,
+      "DHHKHR1": 16.0,
+      "AIIMSB1": 22.0,
+      "SUMBBR1": 24.0,
+      "CAPBBR1": 28.0,
+      "KALBBR1": 31.0,
+      "KIMSBR1": 34.0
+    },
+    "note": "Illustrative peri-urban corridor times seeded for Rule 02 twin-district comparison."
+  }
+}

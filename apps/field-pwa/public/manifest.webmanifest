@@ -1,0 +1,10 @@
+{
+  "name": "RAHAT-SETU Field Trigger",
+  "short_name": "RAHAT-SETU",
+  "description": "Offline 4-icon emergency trigger for repeat Rakshak volunteers & 108 crews (zero scene PII).",
+  "start_url": "/pwa/",
+  "display": "standalone",
+  "background_color": "#071030",
+  "theme_color": "#071030",
+  "orientation": "portrait"
+}

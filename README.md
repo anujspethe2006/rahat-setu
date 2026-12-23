@@ -12,13 +12,13 @@
 [![Boundary](https://img.shields.io/badge/CDSCO%20MDSW%202026-Logistics--Only%20(Non--Diagnostic)-059669?style=for-the-badge)](docs/06-security-compliance/MEDICAL_DEVICE.md)
 [![DPDP](https://img.shields.io/badge/DPDP%202023-s.7(f)%20%2B%20Zero%20Scene%20PII-2563EB?style=for-the-badge)](docs/06-security-compliance/PRIVACY.md)
 
-**Stack:** Python `3.11+` · FastAPI `0.168.x` · React `19.3.1` · Vite `8.4.5` · Tailwind `4.3.5` · MapLibre GL · SQLite `3.46+` / PostgreSQL `16–19` + PostGIS `3.7` · Apache-2.0 `DIGIPIN` · NRCeS `FHIR R4`
+**Stack:** Python `3.11+` · FastAPI `0.168.4` · React `19` · Vite `6.4.6` · Tailwind `4` · Leaflet + OpenStreetMap + OSRM · Framer Motion · SQLite WAL (`PostgreSQL 16–19` + `PostGIS 3.7` prod parity) · Apache-2.0 `DIGIPIN` · NRCeS `FHIR R4`
 
 </div>
 
 ---
 
-> **Submission Status Banner:** This repository holds the complete architecture, specification **Bible (`70+` docs)**, OpenAPI `3.1` contract, GitHub Actions CI/security workflows, and **95.5-hour MVP implementation skeleton** for **Team Savyasachi**. Every figure marked *simulated* or *illustrative* is explicitly labelled per **Rule 02 (Report Results Honestly)**. Update the **Demo Video** and **Pitch Deck** links in [Section 7](#7-demo--pitch-links) once final Google Drive URLs are uploaded.
+> **Prototype Status:** **SHIPPING-READY MVP (Zero Fake Boot Data)!** Features a public landing portal (`#F6F5FF` / `#2448BF` editorial grid + live Leaflet/OSM map), **zero-login 2–3 tap Helper Emergency flow** + standalone offline **`4.59 KB` gzip** Field PWA (`/pwa/`), **strict RBAC institutional login** (`scrypt` + `HS256` JWT + lockout + `403` hospital/PS isolation for `108`, `Arogya Mitra`, Police SI `eDAR`, and State Admin), **107 curated real OpenStreetMap hospitals (+ 3 public health ref anchors = 110 facilities)**, **8 real cached `OSRM` driving polylines**, `pytest` unit + RBAC security suite (**`7/7` passing**), `N=1,000` Monte Carlo sim (`data/sim_results.json`), **`73`-file `/bible`**, OpenAPI `3.1`, and CI/security workflows. Step-by-step setup, local RBAC account table, provisioning CLI, & `2:00` demo video script: **[guidelines.md](guidelines.md)**. Update final Google Drive links in [Section 7](#7-demo--pitch-links) once uploaded.
 
 ---
 
@@ -90,26 +90,23 @@ flowchart LR
 
 ---
 
-## 4. Setup & Run
+## 4. Setup & Run (Single Command, 100% Offline!)
 
-> **Current repo stage:** Full architecture/docs **Bible (`v2.1`)** + OpenAPI `3.1` + CI workflows + folder skeleton. Application code lands across H0–H72 per [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md). See [ENVIRONMENT_SETUP.md](docs/03-engineering/ENVIRONMENT_SETUP.md) for OS-specific steps.
+Full walkthrough & mobile testing guide: **[guidelines.md](guidelines.md)**.
 
-```bash
-# 1. Clone & configure environment (zero paid keys required for local MVP!)
-git clone <repo-url> rahat-setu && cd rahat-setu
-cp .env.example .env
-
-# 2. Backend (Python 3.11+ / FastAPI 0.168.x — SQLite zero-config default)
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\Activate.ps1
-pip install -r services/api/requirements.txt
-uvicorn services.api.app.main:app --reload --port 8000
-
-# 3. Frontend Ops Console + <50 KB Field PWA (React 19.3 + Vite 8.4 + Tailwind 4.3)
-cd apps/web && npm install && npm run dev
-
-# 4. Run Monte Carlo Benchmark + Security Tamper Tests
-pytest tests/unit tests/security -v
+```powershell
+# 1. Backend deps + automated unit/security tests + N=1,000 Monte Carlo sim
+python -m pip install -r services/api/requirements.txt
+python -m pytest tests/unit tests/security -v
 python -m services.sim.sim_benchmark --crashes 1000 --seed 20261223
+
+# 2. Build standalone offline Field PWA (<50 KB gzip) + typecheck/build React shipping portal
+cd apps/field-pwa; npm install; npm run build; cd ../..
+cd apps/web; npm install; npx tsc --noEmit; npm run build; cd ../..
+
+# 3. Launch everything together on http://localhost:8000/ (PWA at /pwa/, Swagger at /docs)
+#    (Manage institutional RBAC accounts with: python scripts/bootstrap_accounts.py --list)
+python -m uvicorn services.api.app.main:app --port 8000
 ```
 
 ---
@@ -120,8 +117,8 @@ python -m services.sim.sim_benchmark --crashes 1000 --seed 20261223
 |---|---|---|
 | **MoRTH *"Road Accidents in India 2025"* & Odisha 2025 stats** | Public Govt Data | **REAL** (cited w/ 2024 baseline on CoERS page) |
 | **India Post `DIGIPIN` (`INDIAPOST-gov/digipin`)** | Apache 2.0 | **REAL** encoder/decoder (Dak Bhawan verified) |
-| **Sundargarh & Khordha hospital locations** | OSM (`ODbL`) + public SHAS/PM-JAY portal | **REAL** coords (verify top 15–25) · **SIMULATED_SEED** live CT/ICU/queue |
-| **OSRM / road routing matrix** | BSD-2 / OSM `ODbL` | **REAL** road distance matrix + monsoon multipliers |
+| **Sundargarh & Khordha hospital locations** | OSM Overpass (`ODbL`) | **REAL** (`107` curated `osm_id` rows + `3` ref anchors = `110`) · Initial CT/ICU flags live-updateable via PMAM login (`capacity_verified=false` until verified) |
+| **OSRM / road routing matrix** | BSD-2 / OSM `ODbL` | **REAL** cached `OSRM` driving polylines (8 NH-143/NH-16 corridors) + live OSRM fallback + monsoon multipliers |
 | **NRCeS `FHIR R4` (`4.0.1`)** | Open National Standard | **REAL** JSON schema validation · Mocked NIC `eDAR` / NHA `TMS 2.0` writes |
 | **Bhashini Odia ASR (`IndicConformer`, optional)** | Govt DPI (Dhruva) | Optional online hook · **Fallback:** 4-tap icon cards (`<6s`) |
 | **`TRAI DLT` / `Exotel` / `PFMS` / `112 ELS`** | Commercial / Govt APIs | Local webhook & mock adapters in MVP (production specs in [INTEGRATIONS.md](docs/03-engineering/INTEGRATIONS.md)) |
@@ -139,7 +136,20 @@ python -m services.sim.sim_benchmark --crashes 1000 --seed 20261223
 | **RGH / Hi-Tech Campus** *(same complex)* | 70 m | 38 m | 0 m | 18 m | **`126 m`** | BACKUP #2 *(`-25m` at 18m Q; `-7m` at 0m Q)* |
 | **JP Hospital, Dandiapali** *(307-bed, 128-slice CT)* | 75 m | 6 m | 0 m | 0 m | **`81 m`** | **WINNER (`-65 m` vs blind!)** |
 
-### B. Where `RAHAT-SETU` Fails — Honest Boundary Table (`Rule 02`)
+### B. `N = 1,000` Monte Carlo Simulation Results (`seed = 20261223`, `SIMULATED_MONTE_CARLO`)
+![Monte Carlo Benchmark](docs/assets/sim_benchmark.png)
+
+*Reproducible via `python -m services.sim.sim_benchmark --crashes 1000 --seed 20261223` (`70%` Sundargarh / `30%` Khordha synthetic crashes, `8%` unexpected CT outages; **modeled ETDC proxy, NOT a clinical trial**).*
+
+| Stale Data | Speed Multiplier | Blind Mean ETDC | RAHAT-SETU Mean ETDC | Mean Saved | Median Saved (95% CI) | Severe Trap Rate (`Blind → RS`) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0% (Fresh) | 1.0× (Dry) | 94.4 m | 53.1 m | **41.3 m** | 36.7 m `[27.1, 47.2]` | `72.9% → 0.0%` |
+| **20% (Realistic)** | **1.0× (Dry)** | **94.1 m** | **53.9 m** | **40.2 m** | **36.1 m `[23.7, 45.6]`** | **`72.5% → 0.5%`** |
+| 20% | 0.6× (Monsoon) | 124.7 m | 79.8 m | **44.9 m** | 35.9 m `[22.3, 48.3]` | `73.2% → 0.3%` |
+| 40% (Degraded) | 1.0× (Dry) | 94.3 m | 55.4 m | **38.9 m** | 34.9 m `[23.5, 43.5]` | `73.4% → 1.5%` |
+| 40% (Worst) | 0.6× (Monsoon) | 125.8 m | 81.7 m | **44.1 m** | 35.2 m `[21.6, 45.1]` | `73.8% → 2.2%` |
+
+### C. Where `RAHAT-SETU` Fails — Honest Boundary Table (`Rule 02`)
 | Failure Condition | What Breaks | Mitigation Built Into v2.1 |
 |---|---|---|
 | **Stale hospital state (2 AM outage)** | Wrong CT flag sends EMT to down scanner | `exp(-λΔt)` decay after 4h missed ping → 10s voice confirm + paramedic check (*sweep at `0/20/40%` stale rates*) |

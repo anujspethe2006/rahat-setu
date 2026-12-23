@@ -1,0 +1,179 @@
+{
+  "schema_version": "sim-v1.0",
+  "data_origin": "SIMULATED_MONTE_CARLO",
+  "disclaimer": "Modeled time-to-definitive-care (ETDC) proxy on synthetic crashes across real approximate Odisha coordinates. NOT a clinical mortality trial.",
+  "seed": 20261223,
+  "n_crashes": 1000,
+  "headline_20pct_stale_dry": {
+    "stale_rate_pct": 20,
+    "speed_multiplier": 1.0,
+    "n_crashes": 1000,
+    "n_severe": 650,
+    "blind_mean_etdc_min": 94.1,
+    "rahat_mean_etdc_min": 53.9,
+    "mean_saved_min": 40.2,
+    "median_saved_min": 36.1,
+    "median_saved_ci95": [
+      23.7,
+      45.6
+    ],
+    "pct_cases_improved": 70.4,
+    "blind_trap_rate_pct": 72.5,
+    "rahat_trap_rate_pct": 0.5
+  },
+  "sweeps": [
+    {
+      "stale_rate_pct": 0,
+      "speed_multiplier": 1.0,
+      "n_crashes": 1000,
+      "n_severe": 650,
+      "blind_mean_etdc_min": 94.4,
+      "rahat_mean_etdc_min": 53.1,
+      "mean_saved_min": 41.3,
+      "median_saved_min": 36.7,
+      "median_saved_ci95": [
+        27.1,
+        47.2
+      ],
+      "pct_cases_improved": 71.5,
+      "blind_trap_rate_pct": 72.9,
+      "rahat_trap_rate_pct": 0.0
+    },
+    {
+      "stale_rate_pct": 0,
+      "speed_multiplier": 0.8,
+      "n_crashes": 1000,
+      "n_severe": 650,
+      "blind_mean_etdc_min": 105.5,
+      "rahat_mean_etdc_min": 62.9,
+      "mean_saved_min": 42.6,
+      "median_saved_min": 34.5,
+      "median_saved_ci95": [
+        23.6,
+        46.8
+      ],
+      "pct_cases_improved": 66.5,
+      "blind_trap_rate_pct": 72.5,
+      "rahat_trap_rate_pct": 0.0
+    },
+    {
+      "stale_rate_pct": 0,
+      "speed_multiplier": 0.6,
+      "n_crashes": 1000,
+      "n_severe": 650,
+      "blind_mean_etdc_min": 125.2,
+      "rahat_mean_etdc_min": 79.1,
+      "mean_saved_min": 46.1,
+      "median_saved_min": 37.1,
+      "median_saved_ci95": [
+        25.3,
+        48.8
+      ],
+      "pct_cases_improved": 64.8,
+      "blind_trap_rate_pct": 73.8,
+      "rahat_trap_rate_pct": 0.2
+    },
+    {
+      "stale_rate_pct": 20,
+      "speed_multiplier": 1.0,
+      "n_crashes": 1000,
+      "n_severe": 650,
+      "blind_mean_etdc_min": 94.1,
+      "rahat_mean_etdc_min": 53.9,
+      "mean_saved_min": 40.2,
+      "median_saved_min": 36.1,
+      "median_saved_ci95": [
+        23.7,
+        45.6
+      ],
+      "pct_cases_improved": 70.4,
+      "blind_trap_rate_pct": 72.5,
+      "rahat_trap_rate_pct": 0.5
+    },
+    {
+      "stale_rate_pct": 20,
+      "speed_multiplier": 0.8,
+      "n_crashes": 1000,
+      "n_severe": 650,
+      "blind_mean_etdc_min": 105.9,
+      "rahat_mean_etdc_min": 64.4,
+      "mean_saved_min": 41.5,
+      "median_saved_min": 34.8,
+      "median_saved_ci95": [
+        26.5,
+        44.8
+      ],
+      "pct_cases_improved": 66.0,
+      "blind_trap_rate_pct": 72.8,
+      "rahat_trap_rate_pct": 0.3
+    },
+    {
+      "stale_rate_pct": 20,
+      "speed_multiplier": 0.6,
+      "n_crashes": 1000,
+      "n_severe": 650,
+      "blind_mean_etdc_min": 124.7,
+      "rahat_mean_etdc_min": 79.8,
+      "mean_saved_min": 44.9,
+      "median_saved_min": 35.9,
+      "median_saved_ci95": [
+        22.3,
+        48.3
+      ],
+      "pct_cases_improved": 63.7,
+      "blind_trap_rate_pct": 73.2,
+      "rahat_trap_rate_pct": 0.3
+    },
+    {
+      "stale_rate_pct": 40,
+      "speed_multiplier": 1.0,
+      "n_crashes": 1000,
+      "n_severe": 650,
+      "blind_mean_etdc_min": 94.3,
+      "rahat_mean_etdc_min": 55.4,
+      "mean_saved_min": 38.9,
+      "median_saved_min": 34.9,
+      "median_saved_ci95": [
+        23.5,
+        43.5
+      ],
+      "pct_cases_improved": 66.7,
+      "blind_trap_rate_pct": 73.4,
+      "rahat_trap_rate_pct": 1.5
+    },
+    {
+      "stale_rate_pct": 40,
+      "speed_multiplier": 0.8,
+      "n_crashes": 1000,
+      "n_severe": 650,
+      "blind_mean_etdc_min": 106.0,
+      "rahat_mean_etdc_min": 65.1,
+      "mean_saved_min": 40.9,
+      "median_saved_min": 34.5,
+      "median_saved_ci95": [
+        26.0,
+        45.5
+      ],
+      "pct_cases_improved": 65.0,
+      "blind_trap_rate_pct": 73.4,
+      "rahat_trap_rate_pct": 1.5
+    },
+    {
+      "stale_rate_pct": 40,
+      "speed_multiplier": 0.6,
+      "n_crashes": 1000,
+      "n_severe": 650,
+      "blind_mean_etdc_min": 125.8,
+      "rahat_mean_etdc_min": 81.7,
+      "mean_saved_min": 44.1,
+      "median_saved_min": 35.2,
+      "median_saved_ci95": [
+        21.6,
+        45.1
+      ],
+      "pct_cases_improved": 63.8,
+      "blind_trap_rate_pct": 73.8,
+      "rahat_trap_rate_pct": 2.2
+    }
+  ]
+}

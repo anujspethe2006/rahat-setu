@@ -1,0 +1,22 @@
+THIRD-PARTY NOTICES & DATA CREDITS (CoERS Rule 01)
+===================================================
+
+1. DIGIPIN (Digital Postal Index Number)
+   - Source: Department of Posts (India Post), IIT Hyderabad, ISRO NRSC
+   - Repository: https://github.com/INDIAPOST-gov/digipin
+   - Licence: Apache License, Version 2.0
+   - Usage: Implemented cleanly in `services/codec/digipin_util.py` and verified against the Dak Bhawan reference vector (28.622788, 77.213033 -> 39J-49L-L8T4).
+
+2. OpenStreetMap / Public Hospital Geolocation
+   - Source: OpenStreetMap contributors (ODbL) & public Odisha SHAS/GJAY facility references
+   - Important Rule 02 Note: Real hospital names and approximate district coordinates are paired with `SIMULATED_SEED` operational fields (live CT uptime, ICU beds, queue minutes, PM-RAHAT pulse timestamps). Do NOT treat seeded availability as live hospital telemetry.
+
+3. National & State Crash Statistics
+   - MoRTH "Road Accidents in India 2025" (mid-Dec 2026) & 2024 baseline cited on CoERS IIT Madras hackathon page.
+   - Odisha Transport Department / Assembly replies (2024-2026).
+   - World Bank / MoRTH-DIMTS-TRIPP 2018 socioeconomic crash-cost baseline (Rs 91.16L fatality — conservative lower bound).
+
+4. Open Standards Referenced (No Proprietary Code Bundled)
+   - NRCeS HL7 FHIR R4 (4.0.1) / ABDM profile structure
+   - MoRTH eDAR & NHA TMS 2.0 field specifications (mocked local adapters in MVP)
+   - Bhashini Dhruva API (optional online Odia ASR hook; disabled by default offline)

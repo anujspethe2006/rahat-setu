@@ -1,0 +1,114 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  /* Font DNA inspired by sarvam.ai (open equivalents: Newsreader ≈ Season Mix, DM Sans ≈ Matter, JetBrains Mono ≈ Matter Mono) */
+  --font-display: "Newsreader", Georgia, Cambria, serif;
+  --font-sans: "DM Sans", "Noto Sans Oriya", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, ui-monospace, monospace;
+
+  /* Background theme DNA inspired by parablevc.com (cool lavender-white + cobalt architectural hairlines) */
+  --color-canvas: #F6F5FF;
+  --color-cobalt: #2448BF;
+  --color-cobalt-ink: #111E55;
+  --color-cobalt-70: rgba(36, 72, 191, 0.72);
+  --color-cobalt-50: rgba(36, 72, 191, 0.50);
+  --color-cobalt-15: rgba(36, 72, 191, 0.14);
+  --color-cobalt-08: rgba(36, 72, 191, 0.08);
+
+  /* Semantic safety status accents (used sparingly!) */
+  --color-alert-red: #DC2626;
+  --color-safe-green: #047857;
+  --color-caution-amber: #B45309;
+}
+
+:root {
+  --ease-out-cubic: cubic-bezier(0.33, 1, 0.68, 1);
+  --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #F6F5FF;
+  }
+  body {
+    font-family: var(--font-sans);
+    background-color: #F6F5FF;
+    color: #111E55;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
+  }
+}
+
+/* Soft sky-to-lavender hero wash inspired by parablevc.com dissolving into #F6F5FF */
+.parable-hero-bg {
+  background:
+    radial-gradient(65% 55% at 22% 18%, rgba(36, 72, 191, 0.13) 0%, rgba(246, 245, 255, 0) 70%),
+    radial-gradient(50% 45% at 84% 12%, rgba(99, 132, 245, 0.16) 0%, rgba(246, 245, 255, 0) 68%),
+    linear-gradient(180deg, #E8ECFF 0%, #F0F1FF 48%, #F6F5FF 100%);
+}
+
+/* Collapsed 1px cobalt architectural grid cards (parablevc.com signature) */
+.grid-cell-cobalt {
+  background-color: #F6F5FF;
+  border: 1px solid #2448BF;
+  margin-left: -1px;
+  margin-top: -1px;
+  transition: background-color 0.28s var(--ease-out-cubic);
+}
+.grid-cell-cobalt:hover {
+  background-color: rgba(36, 72, 191, 0.08);
+}
+
+/* Rotating subtle glow CTA border inspired by capital.xyz */
+@keyframes glow_rotate {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.glow-cta-wrap {
+  position: relative;
+  overflow: hidden;
+  padding: 1.5px;
+  border-radius: 9999px;
+}
+.glow-cta-wrap::before {
+  content: "";
+  position: absolute;
+  inset: -60%;
+  background: conic-gradient(from 0deg, transparent 0deg 260deg, #F59E0B 305deg, #2448BF 345deg, transparent 360deg);
+  animation: glow_rotate 4.5s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .glow-cta-wrap::before {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Frosted floating bottom dock (capital.xyz signature) */
+.frosted-dock {
+  background: rgba(246, 245, 255, 0.92);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(36, 72, 191, 0.35);
+  box-shadow: 0 10px 32px rgba(17, 30, 85, 0.14);
+}
+
+/* Leaflet map container tweaks to match Parable cobalt theme */
+.leaflet-container {
+  font-family: var(--font-sans) !important;
+  background: #ECEEFF !important;
+  z-index: 1;
+}
+.leaflet-control-attribution {
+  font-size: 9px !important;
+  background: rgba(246, 245, 255, 0.85) !important;
+}
