@@ -20,6 +20,7 @@ from services.codec.sms_codec import (
     parse_2g_txt,
 )
 from services.routing.etdc_router import rank_hospitals
+from services.sim import sim_benchmark
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -103,3 +104,25 @@ def test_etdc_nh143_skips_chc_lahunipara_and_sensitivity():
     rgh2 = next(r for r in res2["ranked"] if r["hospital_id"] == "RGHKL01")
     assert rgh2["etdc_min"] == 106.0
     assert rgh2["etdc_min"] - 81.0 == 25.0
+
+
+def test_sim_benchmark_smoke_and_reproducibility(tmp_path: Path, monkeypatch):
+    seed_dir = tmp_path / "data" / "seed"
+    seed_dir.mkdir(parents=True)
+    (seed_dir / "hospitals.json").write_text(
+        (ROOT / "data" / "seed" / "hospitals.json").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(sim_benchmark, "ROOT", tmp_path)
+
+    res1 = sim_benchmark.simulate_grid(n_crashes=20, seed=42)
+    res2 = sim_benchmark.simulate_grid(n_crashes=20, seed=42)
+
+    assert res1["schema_version"] == "sim-v1.0"
+    assert res1["data_origin"] == "SIMULATED_MONTE_CARLO"
+    assert len(res1["sweeps"]) == 9
+    assert res1["headline_20pct_stale_dry"] == res2["headline_20pct_stale_dry"]
+
+    out_json = tmp_path / "data" / "sim_results.json"
+    assert out_json.is_file()
+    assert json.loads(out_json.read_text(encoding="utf-8"))["seed"] == 42

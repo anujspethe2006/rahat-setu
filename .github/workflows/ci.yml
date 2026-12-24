@@ -46,7 +46,7 @@ jobs:
       - name: Install lint tooling
         run: |
           python -m pip install --upgrade pip
-          pip install ruff==0.8.* mypy==1.13.* pyyaml==6.0.* openapi-spec-validator==0.7.*
+          pip install ruff==0.8.* mypy==1.13.* "pydantic>=2.9.0" pyyaml==6.0.* openapi-spec-validator==0.7.*
 
       - name: Run Ruff lint & format check
         run: |
@@ -72,7 +72,7 @@ jobs:
             fi
           done
           if [ -n "$TARGETS" ]; then
-            mypy --ignore-missing-imports --no-error-summary $TARGETS
+            mypy --explicit-package-bases --ignore-missing-imports --no-error-summary $TARGETS
           else
             echo "::notice::No typed service files found yet; skipping mypy."
           fi
@@ -113,7 +113,9 @@ jobs:
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          if [ -f "requirements.txt" ]; then
+          if [ -f "services/api/requirements.txt" ]; then
+            pip install -r services/api/requirements.txt
+          elif [ -f "requirements.txt" ]; then
             pip install -r requirements.txt
           fi
           if [ -f "requirements-dev.txt" ]; then
@@ -124,7 +126,7 @@ jobs:
       - name: Run unit, codec, crypto & security tests
         run: |
           if find tests -name 'test_*.py' 2>/dev/null | grep -q .; then
-            pytest tests/unit tests/security tests/integration \
+            python -m pytest tests/unit tests/security tests/integration \
               --cov=services \
               --cov-report=xml:coverage.xml \
               --cov-report=term-missing \
@@ -229,18 +231,20 @@ jobs:
       - name: Run deterministic Monte Carlo smoke check (seed=42, N=200)
         run: |
           if [ -f "services/sim/sim_benchmark.py" ]; then
-            python services/sim/sim_benchmark.py --seed 42 --n-crashes 200 --out /tmp/sim_out
-            ls -lh /tmp/sim_out
+            python -m services.sim.sim_benchmark --seed 42 --crashes 200
+            ls -lh data/sim_results.json docs/assets/sim_benchmark.png
           else
             echo "::notice::services/sim/sim_benchmark.py not added yet; skipping sim smoke."
           fi
 
       - name: Upload sim smoke metrics
-        if: hashFiles('/tmp/sim_out/*.json') != ''
+        if: hashFiles('data/sim_results.json') != ''
         uses: actions/upload-artifact@v4
         with:
           name: sim-benchmark-smoke
-          path: /tmp/sim_out/
+          path: |
+            data/sim_results.json
+            docs/assets/sim_benchmark.png
           retention-days: 7
 
   # ---------------------------------------------------------------------------
