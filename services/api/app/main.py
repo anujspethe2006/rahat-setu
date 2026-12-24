@@ -18,11 +18,11 @@ Authenticated & Strictly Scoped RBAC (401 Unauthenticated / 403 Wrong Role or Wr
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import sqlite3
 import time
-import urllib.request
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -217,11 +217,16 @@ def _infer_ps(district_code: str, lat: float) -> str:
 def _fetch_osrm_live_or_cached(lat1: float, lon1: float, lat2: float, lon2: float, fallback_key: str | None = None) -> dict[str, Any] | None:
     if fallback_key and fallback_key in _OSRM_CACHE:
         return _OSRM_CACHE[fallback_key]
-    url = f"https://router.project-osrm.org/route/v1/driving/{lon1},{lat1};{lon2},{lat2}?overview=full&geometries=geojson"
+    host = "router.project-osrm.org"
+    path = f"/route/v1/driving/{lon1},{lat1};{lon2},{lat2}?overview=full&geometries=geojson"
+    conn: http.client.HTTPSConnection | None = None
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "RAHAT-SETU/2.1"})
-        with urllib.request.urlopen(req, timeout=4) as resp:
-            j = json.loads(resp.read().decode("utf-8"))
+        conn = http.client.HTTPSConnection(host, timeout=4)
+        conn.request("GET", path, headers={"User-Agent": "RAHAT-SETU/2.1"})
+        resp = conn.getresponse()
+        if resp.status != 200:
+            return None
+        j = json.loads(resp.read().decode("utf-8"))
         if j.get("code") == "Ok" and j.get("routes"):
             r = j["routes"][0]
             return {
@@ -232,6 +237,9 @@ def _fetch_osrm_live_or_cached(lat1: float, lon1: float, lat2: float, lon2: floa
             }
     except Exception:
         return None
+    finally:
+        if conn is not None:
+            conn.close()
     return None
 
 

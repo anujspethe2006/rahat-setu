@@ -8,13 +8,45 @@ Writes:
 
 from __future__ import annotations
 
+import http.client
 import json
 import urllib.parse
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 UA = {"User-Agent": "RAHAT-SETU-RoadSafety/2.1 (Team Savyasachi, IITM CoERS Hackathon 2027)"}
+ALLOWED_HTTPS_HOSTS = frozenset({
+    "overpass.kumi.systems",
+    "lz4.overpass-api.de",
+    "overpass.openstreetmap.fr",
+    "overpass-api.de",
+    "router.project-osrm.org",
+})
+
+
+def _https_json(
+    url: str,
+    *,
+    method: str = "GET",
+    body: bytes | None = None,
+    headers: dict[str, str] | None = None,
+    timeout: int = 20,
+) -> dict:
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HTTPS_HOSTS:
+        raise ValueError(f"Disallowed URL target: {url}")
+    path = parsed.path or "/"
+    if parsed.query:
+        path = f"{path}?{parsed.query}"
+    conn = http.client.HTTPSConnection(parsed.hostname, port=parsed.port or 443, timeout=timeout)
+    try:
+        conn.request(method, path, body=body, headers=headers or {})
+        resp = conn.getresponse()
+        if resp.status >= 400:
+            raise RuntimeError(f"HTTP {resp.status} from {parsed.hostname}")
+        return json.loads(resp.read().decode("utf-8"))
+    finally:
+        conn.close()
 
 
 def fetch_overpass(bbox: tuple[float, float, float, float], label: str) -> list[dict]:
@@ -34,12 +66,16 @@ def fetch_overpass(bbox: tuple[float, float, float, float], label: str) -> list[
     ]
     payload = None
     for url in mirrors:
-        req = urllib.request.Request(url, data=data, headers=UA)
         try:
-            with urllib.request.urlopen(req, timeout=25) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
-                print(f"{label}: mirror OK -> {url}")
-                break
+            payload = _https_json(
+                url,
+                method="POST",
+                body=data,
+                headers={**UA, "Content-Type": "application/x-www-form-urlencoded"},
+                timeout=25,
+            )
+            print(f"{label}: mirror OK -> {url}")
+            break
         except Exception as exc:
             print(f"{label}: mirror failed ({url}): {exc}")
     if payload is None:
@@ -84,10 +120,8 @@ def fetch_osrm_route(lat1: float, lon1: float, lat2: float, lon2: float) -> dict
         f"https://router.project-osrm.org/route/v1/driving/"
         f"{lon1},{lat1};{lon2},{lat2}?overview=full&geometries=geojson"
     )
-    req = urllib.request.Request(url, headers=UA)
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            j = json.loads(resp.read().decode("utf-8"))
+        j = _https_json(url, method="GET", headers=UA, timeout=20)
         if j.get("code") == "Ok" and j.get("routes"):
             r = j["routes"][0]
             return {

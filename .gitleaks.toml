@@ -1,0 +1,29 @@
+# Gitleaks configuration for RAHAT-SETU
+# Extends all built-in rules (no detection rules disabled).
+title = "rahat-setu-gitleaks-config"
+
+[extend]
+useDefault = true
+
+# Surgical allowlists for verified false positives in source and git history.
+# Each entry is tightly scoped by both file path and exact matched secret value.
+
+[[allowlists]]
+description = "Public highway-to-hospital OSRM route cache keys (not credentials)"
+paths = ['''^services/api/app/main\.py$''']
+regexTarget = "secret"
+regexes = [
+  '''^NH143_TO_(JPRKL01|RGHKL01|IGHRKL1)$''',
+  '''^NH16_TO_(AIIMSB1|SUMBBR1)$''',
+]
+
+[[allowlists]]
+description = "Placeholder example token in OpenAPI and API specification docs"
+paths = [
+  '''^api/openapi\.yaml$''',
+  '''^docs/03-engineering/API_SPEC\.md$''',
+]
+regexTarget = "secret"
+regexes = [
+  '''^rv_tok_masked_9921$''',
+]

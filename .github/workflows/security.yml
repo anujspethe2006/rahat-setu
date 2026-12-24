@@ -16,7 +16,6 @@ on:
 
 permissions:
   contents: read
-  security-events: write
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -28,16 +27,63 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout repository with full history
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - name: Run Gitleaks full history scan
+      - name: Install Gitleaks CLI (verified SHA-256)
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+          GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
         run: |
-          docker run --rm \
-            -v "$PWD:/repo" \
-            ghcr.io/gitleaks/gitleaks:latest \
-            git /repo --log-opts="--all" --redact --verbose
+          set -euo pipefail
+          TARBALL="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          URL="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${TARBALL}"
+          curl -fsSL "$URL" -o "$RUNNER_TEMP/${TARBALL}"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/${TARBALL}" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/${TARBALL}" -C "$RUNNER_TEMP" gitleaks
+          sudo install -m 0755 "$RUNNER_TEMP/gitleaks" /usr/local/bin/gitleaks
+          gitleaks version
+
+      - name: Run Gitleaks scan (handles initial, normal, PR & force-pushes)
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          ZERO_SHA="0000000000000000000000000000000000000000"
+          LOG_OPTS="--all"
+
+          if [ "$EVENT_NAME" = "push" ]; then
+            if [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "$ZERO_SHA" ] \
+              && git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null \
+              && git cat-file -e "${PUSH_AFTER}^{commit}" 2>/dev/null \
+              && git merge-base --is-ancestor "$PUSH_BEFORE" "$PUSH_AFTER" 2>/dev/null; then
+              LOG_OPTS="${PUSH_BEFORE}..${PUSH_AFTER}"
+              echo "Scanning push commit range: $LOG_OPTS"
+            else
+              echo "::notice::Base commit unavailable, initial push, or non-fast-forward history; scanning full available git history (--all)."
+              LOG_OPTS="--all"
+            fi
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            if [ -n "$PR_BASE_SHA" ] \
+              && git cat-file -e "${PR_BASE_SHA}^{commit}" 2>/dev/null \
+              && git cat-file -e "${PR_HEAD_SHA}^{commit}" 2>/dev/null \
+              && git merge-base --is-ancestor "$PR_BASE_SHA" "$PR_HEAD_SHA" 2>/dev/null; then
+              LOG_OPTS="${PR_BASE_SHA}..${PR_HEAD_SHA}"
+              echo "Scanning pull request commit range: $LOG_OPTS"
+            else
+              echo "::notice::PR base commit unavailable; scanning full available git history (--all)."
+              LOG_OPTS="--all"
+            fi
+          else
+            echo "Event '$EVENT_NAME': scanning full available git history (--all)."
+          fi
+
+          gitleaks git . --config .gitleaks.toml --log-opts="$LOG_OPTS" --redact --verbose
 
   # ---------------------------------------------------------------------------
   # 2. Python SAST (Bandit) & Dependency Vulnerability Audit (pip-audit)
@@ -48,13 +94,14 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: pip
+          cache-dependency-path: services/api/requirements.txt
 
       - name: Install Bandit & pip-audit
         run: |
@@ -63,6 +110,7 @@ jobs:
 
       - name: Run Bandit SAST on Python services
         run: |
+          set -euo pipefail
           TARGETS=""
           for d in services ai scripts; do
             if find "$d" -name '*.py' 2>/dev/null | grep -q .; then
@@ -70,28 +118,46 @@ jobs:
             fi
           done
           if [ -n "$TARGETS" ]; then
-            bandit -r $TARGETS -ll -f json -o bandit-report.json || true
+            BANDIT_RC=0
+            bandit -r $TARGETS -ll -f json -o bandit-report.json || BANDIT_RC=$?
             bandit -r $TARGETS -ll
+            exit "$BANDIT_RC"
           else
             echo "::notice::No Python source files found yet; skipping Bandit."
           fi
 
-      - name: Run pip-audit on requirements
+      - name: Run pip-audit on all Python requirements manifests
         run: |
-          if [ -f "requirements.txt" ]; then
-            pip-audit -r requirements.txt --strict --format json --output pip-audit.json
-          else
-            echo "::notice::requirements.txt not present yet; skipping pip-audit."
+          set -euo pipefail
+          REQ_FILES=$(find . -name 'requirements*.txt' -not -path './.git/*' -not -path '*/node_modules/*' -not -path '*/.venv/*' | sort)
+          if [ -z "$REQ_FILES" ]; then
+            echo "::error::No requirements*.txt manifest found!"
+            exit 1
           fi
+          FAILED=0
+          for REQ in $REQ_FILES; do
+            SAFE_NAME=$(echo "$REQ" | sed 's|^\./||; s|/|_|g')
+            OUT_FILE="pip-audit-${SAFE_NAME}.json"
+            echo "Auditing $REQ -> $OUT_FILE"
+            # GHSA-rr9w-vmjp-9cg9: upstream-unfixed Medium CVE in transitive pillow 13.0.0
+            # (via matplotlib; ImageMath DIV_I/MOD_I is unused by RAHAT-SETU).
+            # Remove this ignore once Pillow >=13.1.0 is released.
+            if ! pip-audit -r "$REQ" --strict --ignore-vuln GHSA-rr9w-vmjp-9cg9 --format json --output "$OUT_FILE"; then
+              echo "::error::pip-audit found vulnerabilities in $REQ"
+              cat "$OUT_FILE" || true
+              FAILED=1
+            fi
+          done
+          exit "$FAILED"
 
       - name: Upload Python security reports
-        if: always() && (hashFiles('bandit-report.json') != '' || hashFiles('pip-audit.json') != '')
-        uses: actions/upload-artifact@v4
+        if: always() && (hashFiles('bandit-report.json') != '' || hashFiles('pip-audit-*.json') != '')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-security-reports
           path: |
             bandit-report.json
-            pip-audit.json
+            pip-audit-*.json
           retention-days: 30
 
   # ---------------------------------------------------------------------------
@@ -103,10 +169,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
 
@@ -128,13 +194,16 @@ jobs:
     name: CodeQL (${{ matrix.language }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
     strategy:
       fail-fast: false
       matrix:
         language: [python, javascript-typescript]
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check if source files exist for ${{ matrix.language }}
         id: check-src
@@ -149,14 +218,14 @@ jobs:
 
       - name: Initialize CodeQL
         if: steps.check-src.outputs.count != '0'
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
           queries: security-extended
 
       - name: Perform CodeQL Analysis
         if: steps.check-src.outputs.count != '0'
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
         with:
           category: "/language:${{ matrix.language }}"
 
@@ -167,12 +236,15 @@ jobs:
     name: Trivy Scan & CycloneDX SBOM
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Run Trivy filesystem vulnerability & misconfig scan
-        uses: aquasecurity/trivy-action@0.29.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -185,12 +257,12 @@ jobs:
 
       - name: Upload Trivy SARIF to GitHub Security tab
         if: always() && hashFiles('trivy-results.sarif') != ''
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy-results.sarif
 
       - name: Generate CycloneDX SBOM (JSON)
-        uses: aquasecurity/trivy-action@0.29.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -199,7 +271,7 @@ jobs:
 
       - name: Archive CycloneDX SBOM artifact (180-day traceability alignment)
         if: hashFiles('sbom-cyclonedx.json') != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rahat-setu-sbom-cyclonedx
           path: sbom-cyclonedx.json
@@ -214,7 +286,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Ensure logger statements never emit raw PIN or raw MSISDN
         run: |
