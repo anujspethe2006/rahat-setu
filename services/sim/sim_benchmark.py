@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -24,11 +23,6 @@ from typing import Any
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-from services.codec.sms_codec import NonDiagFlags
-from services.routing.etdc_router import DEFAULT_PRIVATE_WAIT_MIN, haversine_km
 
 
 def _load_hospitals() -> list[dict[str, Any]]:
@@ -42,6 +36,11 @@ def simulate_grid(
     stale_rates: tuple[float, ...] = (0.0, 0.20, 0.40),
     speed_mults: tuple[float, ...] = (1.0, 0.8, 0.6),
 ) -> dict[str, Any]:
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+
+    from services.routing.etdc_router import DEFAULT_PRIVATE_WAIT_MIN, haversine_km
+
     hospitals = _load_hospitals()
     rng = np.random.default_rng(seed)
 

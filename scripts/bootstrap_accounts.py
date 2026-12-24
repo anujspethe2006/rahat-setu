@@ -14,14 +14,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-from services.api.app.auth import hash_password
-from services.api.app.db import get_conn, init_and_seed
 
 
 def main() -> None:
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+
+    from services.api.app.auth import hash_password
+    from services.api.app.db import get_conn, init_and_seed
+
     p = argparse.ArgumentParser()
     p.add_argument("--list", action="store_true")
     p.add_argument("--email")
