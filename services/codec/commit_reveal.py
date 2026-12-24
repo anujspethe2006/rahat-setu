@@ -19,8 +19,12 @@ MAX_REVEAL_TRIES = 5
 MAX_CLAIMS_PER_YEAR = 5
 
 # Default DEV-ONLY peppers (overridden via env in production!).
-DEFAULT_DEV_K_SRV = os.environ.get("K_SRV_PEPPER_HEX", "dev_only_k_srv_pepper_rahat_setu_2026")
-DEFAULT_DEV_K_VEL = os.environ.get("K_VEL_HMAC_HEX", "dev_only_k_vel_hmac_rahat_setu_2026")
+DEFAULT_DEV_K_SRV = os.environ.get(
+    "K_SRV_PEPPER_HEX", "dev_only_k_srv_pepper_rahat_setu_2026"
+)
+DEFAULT_DEV_K_VEL = os.environ.get(
+    "K_VEL_HMAC_HEX", "dev_only_k_vel_hmac_rahat_setu_2026"
+)
 
 
 def generate_pin6() -> str:
@@ -33,7 +37,9 @@ def generate_salt_hex(n_bytes: int = 8) -> str:
     return secrets.token_hex(n_bytes)
 
 
-def compute_public_test_vector(msisdn: str, lat: float, lon: float, ts_epoch: int, pin6: str) -> str:
+def compute_public_test_vector(
+    msisdn: str, lat: float, lon: float, ts_epoch: int, pin6: str
+) -> str:
     """Reproducible test vector (OMITS K_srv strictly for independent verification!).
 
     Matches README & API_SPEC:
@@ -71,7 +77,9 @@ def compute_commit_mode_b(
 def compute_msisdn_hmac(msisdn: str, k_vel: str = DEFAULT_DEV_K_VEL) -> str:
     """Keyed HMAC for enforcing Rah-Veer 5/year cap without persisting plaintext MSISDN."""
     cleaned = "".join(ch for ch in msisdn if ch.isdigit())[-10:]
-    return hmac.new(k_vel.encode("utf-8"), cleaned.encode("utf-8"), hashlib.sha256).hexdigest()
+    return hmac.new(
+        k_vel.encode("utf-8"), cleaned.encode("utf-8"), hashlib.sha256
+    ).hexdigest()
 
 
 def verify_constant_time(expected_hex: str, candidate_hex: str) -> bool:

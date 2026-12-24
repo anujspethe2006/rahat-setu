@@ -27,6 +27,8 @@ GOVT_RE = re.compile(
     r"(government|govt|aiims|capital hospital|district headquarter|dhh|chc|sdh|phc|ispat|esic|railway)",
     re.I,
 )
+
+
 # Exclude Jharsuguda border points inside bbox (lon < 84.05 && lat < 21.95)
 def is_jharsuguda(name: str, lat: float, lon: float) -> bool:
     return "jharsuguda" in name.lower() or (lat < 21.92 and lon < 84.06)
@@ -38,7 +40,9 @@ def make_id(prefix: str, idx: int, osm_id: str) -> str:
 
 
 def main() -> None:
-    raw = json.loads((ROOT / "data" / "seed" / "osm_raw.json").read_text(encoding="utf-8"))
+    raw = json.loads(
+        (ROOT / "data" / "seed" / "osm_raw.json").read_text(encoding="utf-8")
+    )
     curated: list[dict] = []
 
     for dc, key in [("SNG", "sundargarh"), ("KHR", "khordha")]:
@@ -51,13 +55,29 @@ def main() -> None:
                 continue
             is_tert = bool(TERTIARY_RE.search(name))
             is_govt = bool(GOVT_RE.search(name))
-            ownership = "GOVT" if is_govt else ("TRUST" if "ispat" in name.lower() or "seva" in name.lower() or "mission" in name.lower() else "GJAY_PVT")
+            ownership = (
+                "GOVT"
+                if is_govt
+                else (
+                    "TRUST"
+                    if "ispat" in name.lower()
+                    or "seva" in name.lower()
+                    or "mission" in name.lower()
+                    else "GJAY_PVT"
+                )
+            )
             beds_raw = row.get("beds")
-            beds = int(re.sub(r"\D", "", str(beds_raw))) if beds_raw and re.search(r"\d", str(beds_raw)) else None
+            beds = (
+                int(re.sub(r"\D", "", str(beds_raw)))
+                if beds_raw and re.search(r"\d", str(beds_raw))
+                else None
+            )
 
             # Use canonical short IDs for well-known anchors, else OSM-derived ID
             nl = name.lower()
-            if "lahunipara" in nl and ("chc" in nl or "community" in nl or "hospital" in nl):
+            if "lahunipara" in nl and (
+                "chc" in nl or "community" in nl or "hospital" in nl
+            ):
                 hid = "CHCLAHN"
             elif "jaiprakash" in nl or "jp hospital" in nl:
                 hid = "JPRKL01"
@@ -92,41 +112,70 @@ def main() -> None:
                 hid = make_id(dc, idx + 50, row["osm_id"])
                 idx += 1
 
-            curated.append({
-                "hospital_id": hid,
-                "osm_id": row["osm_id"],
-                "name": name,
-                "short_name": name if len(name) <= 22 else name[:20].rstrip() + "…",
-                "district_code": dc,
-                "ownership": ownership,
-                "lat": row["lat"],
-                "lon": row["lon"],
-                "osm_emergency_tag": row.get("emergency"),
-                "osm_beds_tag": beds,
-                "osm_phone": row.get("phone"),
-                "has_ct_24x7": is_tert,
-                "has_icu": is_tert,
-                "has_blood_bank": is_tert,
-                "trauma_team": is_tert,
-                "icu_free": 4 if (is_tert and ownership == "GJAY_PVT") else (2 if is_tert else 0),
-                "ct_queue_min": 10 if (is_tert and ownership == "GJAY_PVT") else (28 if is_tert else 10),
-                "unacked_admin_min": 12 if ownership == "GJAY_PVT" else 16,
-                "gjay_empanelled": is_tert,
-                "pmrahat_active": True,
-                "pre_acked": False,
-                "pulse_age_hr_seed": 1.0 if is_tert else 2.5,
-                "notes": f"Real OpenStreetMap record ({row['osm_id']}). Live CT/ICU/queue flags require PMAM desk confirmation.",
-                "data_origin": f"OSM_REAL ({row['osm_id']}) + LIVE_UPDATEABLE_CAPACITY",
-            })
+            curated.append(
+                {
+                    "hospital_id": hid,
+                    "osm_id": row["osm_id"],
+                    "name": name,
+                    "short_name": name if len(name) <= 22 else name[:20].rstrip() + "…",
+                    "district_code": dc,
+                    "ownership": ownership,
+                    "lat": row["lat"],
+                    "lon": row["lon"],
+                    "osm_emergency_tag": row.get("emergency"),
+                    "osm_beds_tag": beds,
+                    "osm_phone": row.get("phone"),
+                    "has_ct_24x7": is_tert,
+                    "has_icu": is_tert,
+                    "has_blood_bank": is_tert,
+                    "trauma_team": is_tert,
+                    "icu_free": 4
+                    if (is_tert and ownership == "GJAY_PVT")
+                    else (2 if is_tert else 0),
+                    "ct_queue_min": 10
+                    if (is_tert and ownership == "GJAY_PVT")
+                    else (28 if is_tert else 10),
+                    "unacked_admin_min": 12 if ownership == "GJAY_PVT" else 16,
+                    "gjay_empanelled": is_tert,
+                    "pmrahat_active": True,
+                    "pre_acked": False,
+                    "pulse_age_hr_seed": 1.0 if is_tert else 2.5,
+                    "notes": f"Real OpenStreetMap record ({row['osm_id']}). Live CT/ICU/queue flags require PMAM desk confirmation.",
+                    "data_origin": f"OSM_REAL ({row['osm_id']}) + LIVE_UPDATEABLE_CAPACITY",
+                }
+            )
 
     # Ensure CHCLAHN & JPRKL01 & RGHKL01 & CHCKORD exist cleanly (in case OSM names differed slightly)
-    print(f"Total curated REAL OSM hospitals: {len(curated)} (SNG={sum(1 for c in curated if c['district_code']=='SNG')}, KHR={sum(1 for c in curated if c['district_code']=='KHR')})")
+    print(
+        f"Total curated REAL OSM hospitals: {len(curated)} (SNG={sum(1 for c in curated if c['district_code']=='SNG')}, KHR={sum(1 for c in curated if c['district_code']=='KHR')})"
+    )
     for h in curated:
-        if h["hospital_id"] in ("CHCLAHN", "JPRKL01", "RGHKL01", "IGHRKL1", "VESRKL1", "AIIMSB1", "KALBBR1", "SUMBBR1", "CAPBBR1", "KIMSBR1"):
-            print("  ANCHOR:", h["hospital_id"], "|", h["osm_id"], "|", h["name"], f"({h['lat']}, {h['lon']})")
+        if h["hospital_id"] in (
+            "CHCLAHN",
+            "JPRKL01",
+            "RGHKL01",
+            "IGHRKL1",
+            "VESRKL1",
+            "AIIMSB1",
+            "KALBBR1",
+            "SUMBBR1",
+            "CAPBBR1",
+            "KIMSBR1",
+        ):
+            print(
+                "  ANCHOR:",
+                h["hospital_id"],
+                "|",
+                h["osm_id"],
+                "|",
+                h["name"],
+                f"({h['lat']}, {h['lon']})",
+            )
 
     out_path = ROOT / "data" / "seed" / "hospitals_osm_real.json"
-    out_path.write_text(json.dumps(curated, indent=2, ensure_ascii=False), encoding="utf-8")
+    out_path.write_text(
+        json.dumps(curated, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     print(f"Saved {out_path}")
 
 

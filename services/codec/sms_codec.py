@@ -37,14 +37,18 @@ def _check_single_sms(frame: str) -> str:
 class NonDiagFlags:
     """Compact non-diagnostic logistics flags (outside CDSCO/MD/GD/MDSW/01/2026)."""
 
-    moi: str = "M2"         # M1=1W/Ped, M2=2W-Heavy/Truck, M3=4W, M4=Multi/Other
-    helmet: str = "H0"      # H0=No/Unknown, H1=Yes
-    bleeding: str = "B1"    # B0=No/Minor, B1=Heavy reported
+    moi: str = "M2"  # M1=1W/Ped, M2=2W-Heavy/Truck, M3=4W, M4=Multi/Other
+    helmet: str = "H0"  # H0=No/Unknown, H1=Yes
+    bleeding: str = "B1"  # B0=No/Minor, B1=Heavy reported
     unresponsive: str = "U1"  # U0=Alert/Talking, U1=Unresponsive reported
 
     def is_severe_trigger(self) -> bool:
         """Deterministic logistics gate (NOT a clinical diagnosis)."""
-        return self.unresponsive == "U1" or self.bleeding == "B1" or (self.moi == "M2" and self.helmet == "H0")
+        return (
+            self.unresponsive == "U1"
+            or self.bleeding == "B1"
+            or (self.moi == "M2" and self.helmet == "H0")
+        )
 
     def to_tokens(self) -> list[str]:
         return [self.moi, self.helmet, self.bleeding, self.unresponsive]
@@ -84,7 +88,9 @@ def parse_2g_txt(raw_sms: str) -> dict:
     """Parse keypad SMS (`RS2 <lat> <lon> M2 H0 B1 U1 <pin6>`)."""
     parts = raw_sms.strip().split()
     if len(parts) != 8 or parts[0].upper() != PROTOCOL_PREFIX:
-        raise ValueError("Invalid 2G-TXT format; expected: RS2 <lat> <lon> M# H# B# U# <6-digit PIN>")
+        raise ValueError(
+            "Invalid 2G-TXT format; expected: RS2 <lat> <lon> M# H# B# U# <6-digit PIN>"
+        )
     lat, lon = float(parts[1]), float(parts[2])
     flags = NonDiagFlags(
         moi=parts[3].upper(),
@@ -142,6 +148,7 @@ def encode_sl(
 def build_sms_uri(destination: str, body: str) -> str:
     """Build native `sms:` URI (no DLT required for citizen-initiated P2A SMS)."""
     from urllib.parse import quote
+
     _check_single_sms(body)
     return f"sms:{destination}?body={quote(body, safe='')}"
 
@@ -151,5 +158,6 @@ def frame_metrics(frame: str) -> dict:
         "frame": frame,
         "ascii_bytes": ascii_bytes(frame),
         "gsm7_septets": gsm7_septets(frame),
-        "single_sms_ok": ascii_bytes(frame) <= _GSM7_SINGLE_LIMIT and gsm7_septets(frame) <= _GSM7_SINGLE_LIMIT,
+        "single_sms_ok": ascii_bytes(frame) <= _GSM7_SINGLE_LIMIT
+        and gsm7_septets(frame) <= _GSM7_SINGLE_LIMIT,
     }

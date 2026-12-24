@@ -35,7 +35,9 @@ def test_digipin_dak_bhawan_and_odisha_vectors():
 
 def test_gsm7_frames_exact_bytes_and_septets():
     flags = NonDiagFlags(moi="M2", helmet="H0", bleeding="B1", unresponsive="U1")
-    cr = encode_cr("396cfedb44971d30c330a335", 21.8832, 84.9381, "2M2KC6K2TM", flags, 1797961200)
+    cr = encode_cr(
+        "396cfedb44971d30c330a335", 21.8832, 84.9381, "2M2KC6K2TM", flags, 1797961200
+    )
     txt = encode_2g_txt(21.8832, 84.9381, flags, "849217")
     rv = encode_rv_sms("OD-SNG-26-08841", "849217", "OK")
     ak = encode_ak("OD-SNG-26-08841", "JPRKL01", True, 4, True, True, True, 1797961290)
@@ -54,15 +56,27 @@ def test_gsm7_frames_exact_bytes_and_septets():
 
 
 def test_etdc_nh143_skips_chc_lahunipara_and_sensitivity():
-    hosps = json.loads((ROOT / "data" / "seed" / "hospitals.json").read_text(encoding="utf-8"))
-    corridors = json.loads((ROOT / "data" / "seed" / "corridors.json").read_text(encoding="utf-8"))
+    hosps = json.loads(
+        (ROOT / "data" / "seed" / "hospitals.json").read_text(encoding="utf-8")
+    )
+    corridors = json.loads(
+        (ROOT / "data" / "seed" / "corridors.json").read_text(encoding="utf-8")
+    )
     now = datetime.now(timezone.utc)
     for h in hosps:
         h["last_pulse_at"] = (now - timedelta(hours=h["pulse_age_hr_seed"])).isoformat()
     cmap = corridors["NH143_LAHUNIPARA"]["corridor_drive_min"]
     flags = NonDiagFlags(moi="M2", helmet="H0", bleeding="B1", unresponsive="U1")
 
-    res = rank_hospitals(21.8832, 84.9381, flags, hosps, district_code="SNG", corridor_drive_map=cmap, now=now)
+    res = rank_hospitals(
+        21.8832,
+        84.9381,
+        flags,
+        hosps,
+        district_code="SNG",
+        corridor_drive_map=cmap,
+        now=now,
+    )
     by_id = {r["hospital_id"]: r for r in res["ranked"]}
 
     assert res["blind_nearest"]["hospital_id"] == "CHCLAHN"
@@ -77,7 +91,15 @@ def test_etdc_nh143_skips_chc_lahunipara_and_sensitivity():
     for h in hosps:
         if h["hospital_id"] == "RGHKL01":
             h["ct_queue_min"] = 18
-    res2 = rank_hospitals(21.8832, 84.9381, flags, hosps, district_code="SNG", corridor_drive_map=cmap, now=now)
+    res2 = rank_hospitals(
+        21.8832,
+        84.9381,
+        flags,
+        hosps,
+        district_code="SNG",
+        corridor_drive_map=cmap,
+        now=now,
+    )
     rgh2 = next(r for r in res2["ranked"] if r["hospital_id"] == "RGHKL01")
     assert rgh2["etdc_min"] == 106.0
     assert rgh2["etdc_min"] - 81.0 == 25.0

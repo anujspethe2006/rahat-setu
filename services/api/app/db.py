@@ -178,8 +178,16 @@ CREATE TABLE IF NOT EXISTS idempotency_keys (
 """
 
 
-def append_audit(conn: sqlite3.Connection, incident_id: str | None, actor_role: str, event_type: str, payload: dict[str, Any]) -> dict[str, Any]:
-    last = conn.execute("SELECT event_hash FROM audit_events ORDER BY seq_id DESC LIMIT 1").fetchone()
+def append_audit(
+    conn: sqlite3.Connection,
+    incident_id: str | None,
+    actor_role: str,
+    event_type: str,
+    payload: dict[str, Any],
+) -> dict[str, Any]:
+    last = conn.execute(
+        "SELECT event_hash FROM audit_events ORDER BY seq_id DESC LIMIT 1"
+    ).fetchone()
     prev_hash = last["event_hash"] if last else GENESIS_HASH
     recorded_at = datetime.now(timezone.utc).isoformat()
     p_hash = hash_payload(payload)
@@ -189,7 +197,12 @@ def append_audit(conn: sqlite3.Connection, incident_id: str | None, actor_role: 
            VALUES (?, ?, ?, ?, ?, ?, ?)""",
         (incident_id, actor_role, event_type, p_hash, prev_hash, ev_hash, recorded_at),
     )
-    return {"seq_id": cur.lastrowid, "prev_hash": prev_hash, "event_hash": ev_hash, "recorded_at": recorded_at}
+    return {
+        "seq_id": cur.lastrowid,
+        "prev_hash": prev_hash,
+        "event_hash": ev_hash,
+        "recorded_at": recorded_at,
+    }
 
 
 def _load_real_hospitals() -> list[dict[str, Any]]:
@@ -198,83 +211,89 @@ def _load_real_hospitals() -> list[dict[str, Any]]:
         # Append CHC Lahunipara & CHC Gangapada only if missing from amenity=hospital filter
         existing_ids = {r["hospital_id"] for r in rows}
         if "CHCLAHN" not in existing_ids:
-            rows.append({
-                "hospital_id": "CHCLAHN",
-                "osm_id": "ref/chc-lahunipara",
-                "name": "CHC Lahunipara (Block Community Health Centre)",
-                "short_name": "CHC Lahunipara",
-                "district_code": "SNG",
-                "ownership": "GOVT",
-                "lat": 21.8980,
-                "lon": 84.9012,
-                "osm_beds_tag": 30,
-                "osm_phone": None,
-                "has_ct_24x7": False,
-                "has_icu": False,
-                "has_blood_bank": False,
-                "trauma_team": False,
-                "icu_free": 0,
-                "ct_queue_min": 10,
-                "unacked_admin_min": 15,
-                "gjay_empanelled": False,
-                "pmrahat_active": True,
-                "pre_acked": False,
-                "pulse_age_hr_seed": 2.0,
-                "notes": "Block CHC near NH-143; confirm live status via CDMO Sundargarh.",
-                "data_origin": "PUBLIC_HEALTH_REF + LIVE_UPDATEABLE_CAPACITY",
-            })
+            rows.append(
+                {
+                    "hospital_id": "CHCLAHN",
+                    "osm_id": "ref/chc-lahunipara",
+                    "name": "CHC Lahunipara (Block Community Health Centre)",
+                    "short_name": "CHC Lahunipara",
+                    "district_code": "SNG",
+                    "ownership": "GOVT",
+                    "lat": 21.8980,
+                    "lon": 84.9012,
+                    "osm_beds_tag": 30,
+                    "osm_phone": None,
+                    "has_ct_24x7": False,
+                    "has_icu": False,
+                    "has_blood_bank": False,
+                    "trauma_team": False,
+                    "icu_free": 0,
+                    "ct_queue_min": 10,
+                    "unacked_admin_min": 15,
+                    "gjay_empanelled": False,
+                    "pmrahat_active": True,
+                    "pre_acked": False,
+                    "pulse_age_hr_seed": 2.0,
+                    "notes": "Block CHC near NH-143; confirm live status via CDMO Sundargarh.",
+                    "data_origin": "PUBLIC_HEALTH_REF + LIVE_UPDATEABLE_CAPACITY",
+                }
+            )
         if "RGHKL01" not in existing_ids:
-            rows.append({
-                "hospital_id": "RGHKL01",
-                "osm_id": "ref/rgh-rourkela",
-                "name": "Rourkela Government Hospital (RGH)",
-                "short_name": "RGH Rourkela",
-                "district_code": "SNG",
-                "ownership": "GOVT",
-                "lat": 22.2236,
-                "lon": 84.8296,
-                "osm_beds_tag": None,
-                "osm_phone": None,
-                "has_ct_24x7": True,
-                "has_icu": True,
-                "has_blood_bank": True,
-                "trauma_team": True,
-                "icu_free": 2,
-                "ct_queue_min": 38,
-                "unacked_admin_min": 18,
-                "gjay_empanelled": True,
-                "pmrahat_active": True,
-                "pre_acked": False,
-                "pulse_age_hr_seed": 2.4,
-                "notes": "Adjacent to Hi-Tech MCH campus — verify live CT uptime with PMAM desk.",
-                "data_origin": "PUBLIC_HEALTH_REF + LIVE_UPDATEABLE_CAPACITY",
-            })
+            rows.append(
+                {
+                    "hospital_id": "RGHKL01",
+                    "osm_id": "ref/rgh-rourkela",
+                    "name": "Rourkela Government Hospital (RGH)",
+                    "short_name": "RGH Rourkela",
+                    "district_code": "SNG",
+                    "ownership": "GOVT",
+                    "lat": 22.2236,
+                    "lon": 84.8296,
+                    "osm_beds_tag": None,
+                    "osm_phone": None,
+                    "has_ct_24x7": True,
+                    "has_icu": True,
+                    "has_blood_bank": True,
+                    "trauma_team": True,
+                    "icu_free": 2,
+                    "ct_queue_min": 38,
+                    "unacked_admin_min": 18,
+                    "gjay_empanelled": True,
+                    "pmrahat_active": True,
+                    "pre_acked": False,
+                    "pulse_age_hr_seed": 2.4,
+                    "notes": "Adjacent to Hi-Tech MCH campus — verify live CT uptime with PMAM desk.",
+                    "data_origin": "PUBLIC_HEALTH_REF + LIVE_UPDATEABLE_CAPACITY",
+                }
+            )
         if "AIIMSB1" not in existing_ids:
-            rows.append({
-                "hospital_id": "AIIMSB1",
-                "osm_id": "ref/aiims-bhubaneswar",
-                "name": "AIIMS Bhubaneswar (Apex Trauma Centre)",
-                "short_name": "AIIMS BBSR",
-                "district_code": "KHR",
-                "ownership": "GOVT",
-                "lat": 20.2309,
-                "lon": 85.7746,
-                "osm_beds_tag": None,
-                "osm_phone": None,
-                "has_ct_24x7": True,
-                "has_icu": True,
-                "has_blood_bank": True,
-                "trauma_team": True,
-                "icu_free": 3,
-                "ct_queue_min": 30,
-                "unacked_admin_min": 15,
-                "gjay_empanelled": True,
-                "pmrahat_active": True,
-                "pre_acked": False,
-                "pulse_age_hr_seed": 1.1,
-                "notes": "Apex tertiary referral hospital in Bhubaneswar.",
-                "data_origin": "PUBLIC_HEALTH_REF + LIVE_UPDATEABLE_CAPACITY",
-            })
+            rows.append(
+                {
+                    "hospital_id": "AIIMSB1",
+                    "osm_id": "ref/aiims-bhubaneswar",
+                    "name": "AIIMS Bhubaneswar (Apex Trauma Centre)",
+                    "short_name": "AIIMS BBSR",
+                    "district_code": "KHR",
+                    "ownership": "GOVT",
+                    "lat": 20.2309,
+                    "lon": 85.7746,
+                    "osm_beds_tag": None,
+                    "osm_phone": None,
+                    "has_ct_24x7": True,
+                    "has_icu": True,
+                    "has_blood_bank": True,
+                    "trauma_team": True,
+                    "icu_free": 3,
+                    "ct_queue_min": 30,
+                    "unacked_admin_min": 15,
+                    "gjay_empanelled": True,
+                    "pmrahat_active": True,
+                    "pre_acked": False,
+                    "pulse_age_hr_seed": 1.1,
+                    "notes": "Apex tertiary referral hospital in Bhubaneswar.",
+                    "data_origin": "PUBLIC_HEALTH_REF + LIVE_UPDATEABLE_CAPACITY",
+                }
+            )
         return rows
     return json.loads(LEGACY_SEED_PATH.read_text(encoding="utf-8"))
 
@@ -288,7 +307,9 @@ def init_and_seed(conn: sqlite3.Connection) -> None:
         hosps = _load_real_hospitals()
         now = datetime.now(timezone.utc)
         for h in hosps:
-            pulse = (now - timedelta(hours=float(h.get("pulse_age_hr_seed", 1.8)))).isoformat()
+            pulse = (
+                now - timedelta(hours=float(h.get("pulse_age_hr_seed", 1.8)))
+            ).isoformat()
             conn.execute(
                 """INSERT OR IGNORE INTO hospitals (
                     hospital_id, osm_id, name, short_name, district_code, ownership, lat, lon,
@@ -297,35 +318,140 @@ def init_and_seed(conn: sqlite3.Connection) -> None:
                     pre_acked, forced_ct_down, last_pulse_at, capacity_verified, trust_score, notes, data_origin
                 ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (
-                    h["hospital_id"], h.get("osm_id"), h["name"], h["short_name"], h["district_code"],
-                    h["ownership"], h["lat"], h["lon"], h.get("osm_beds_tag"), h.get("osm_phone"),
-                    int(h["has_ct_24x7"]), int(h["has_icu"]), int(h["has_blood_bank"]), int(h["trauma_team"]),
-                    h["icu_free"], h["ct_queue_min"], h["unacked_admin_min"],
-                    int(h["gjay_empanelled"]), int(h["pmrahat_active"]), int(h.get("pre_acked", False)), 0,
-                    pulse, 0, 0.90 if h["has_ct_24x7"] else 0.82, h.get("notes", ""), h["data_origin"],
+                    h["hospital_id"],
+                    h.get("osm_id"),
+                    h["name"],
+                    h["short_name"],
+                    h["district_code"],
+                    h["ownership"],
+                    h["lat"],
+                    h["lon"],
+                    h.get("osm_beds_tag"),
+                    h.get("osm_phone"),
+                    int(h["has_ct_24x7"]),
+                    int(h["has_icu"]),
+                    int(h["has_blood_bank"]),
+                    int(h["trauma_team"]),
+                    h["icu_free"],
+                    h["ct_queue_min"],
+                    h["unacked_admin_min"],
+                    int(h["gjay_empanelled"]),
+                    int(h["pmrahat_active"]),
+                    int(h.get("pre_acked", False)),
+                    0,
+                    pulse,
+                    0,
+                    0.90 if h["has_ct_24x7"] else 0.82,
+                    h.get("notes", ""),
+                    h["data_origin"],
                 ),
             )
         conn.commit()
 
     # 2. Provision initial RBAC accounts from env (ONLY if zero accounts exist; NO passwords in frontend!)
     u_cnt = conn.execute("SELECT COUNT(*) AS c FROM users_roles").fetchone()["c"]
-    if u_cnt == 0 and os.environ.get("BOOTSTRAP_DEFAULT_ACCOUNTS", "true").lower() == "true":
+    if (
+        u_cnt == 0
+        and os.environ.get("BOOTSTRAP_DEFAULT_ACCOUNTS", "true").lower() == "true"
+    ):
         # Reads passwords from env vars or falls back to local-only initial setup passwords (run scripts/bootstrap_accounts.py to rotate!)
         now_iso = datetime.now(timezone.utc).isoformat()
         accounts = [
-            ("USR-ADMIN-01", "admin@rahat-setu.in", "State Oversight Admin", "ADMIN", "Commerce & Transport / CoERS", None, None, "ALL", os.environ.get("INIT_ADMIN_PASS", "RahatAdmin#2026!")),
-            ("USR-EMT-01", "emt@108.odisha.gov.in", "Prakash (108 EMRI)", "EMT_108", "Odisha 108 EMRI Control", None, None, "SNG", os.environ.get("INIT_EMT_PASS", "Odisha108#2026!")),
-            ("USR-PMAM-JP", "pmam@jphospital.in", "Sunita (Arogya Mitra)", "PMAM_HOSPITAL", "JP Hospital, Rourkela", "JPRKL01", None, "SNG", os.environ.get("INIT_PMAM_PASS", "PmamDesk#2026!")),
-            ("USR-PMAM-RGH", "pmam@rghrourkela.in", "RGH Help Desk", "PMAM_HOSPITAL", "Rourkela Govt Hospital", "RGHKL01", None, "SNG", os.environ.get("INIT_PMAM_RGH_PASS", "RghDesk#2026!")),
-            ("USR-SI-LAHN", "si.biswal@odishapolice.gov.in", "SI Biswal (Lahunipara PS)", "POLICE_SI", "Lahunipara Police Station", None, "LAHN", "SNG", os.environ.get("INIT_SI_PASS", "PoliceEdar#2026!")),
-            ("USR-SI-KHR", "si.khordha@odishapolice.gov.in", "SI Sahoo (Khordha PS)", "POLICE_SI", "Khordha Town Police Station", None, "KHOR", "KHR", os.environ.get("INIT_SI_KHR_PASS", "KhordhaEdar#2026!")),
+            (
+                "USR-ADMIN-01",
+                "admin@rahat-setu.in",
+                "State Oversight Admin",
+                "ADMIN",
+                "Commerce & Transport / CoERS",
+                None,
+                None,
+                "ALL",
+                os.environ.get("INIT_ADMIN_PASS", "RahatAdmin#2026!"),
+            ),
+            (
+                "USR-EMT-01",
+                "emt@108.odisha.gov.in",
+                "Prakash (108 EMRI)",
+                "EMT_108",
+                "Odisha 108 EMRI Control",
+                None,
+                None,
+                "SNG",
+                os.environ.get("INIT_EMT_PASS", "Odisha108#2026!"),
+            ),
+            (
+                "USR-PMAM-JP",
+                "pmam@jphospital.in",
+                "Sunita (Arogya Mitra)",
+                "PMAM_HOSPITAL",
+                "JP Hospital, Rourkela",
+                "JPRKL01",
+                None,
+                "SNG",
+                os.environ.get("INIT_PMAM_PASS", "PmamDesk#2026!"),
+            ),
+            (
+                "USR-PMAM-RGH",
+                "pmam@rghrourkela.in",
+                "RGH Help Desk",
+                "PMAM_HOSPITAL",
+                "Rourkela Govt Hospital",
+                "RGHKL01",
+                None,
+                "SNG",
+                os.environ.get("INIT_PMAM_RGH_PASS", "RghDesk#2026!"),
+            ),
+            (
+                "USR-SI-LAHN",
+                "si.biswal@odishapolice.gov.in",
+                "SI Biswal (Lahunipara PS)",
+                "POLICE_SI",
+                "Lahunipara Police Station",
+                None,
+                "LAHN",
+                "SNG",
+                os.environ.get("INIT_SI_PASS", "PoliceEdar#2026!"),
+            ),
+            (
+                "USR-SI-KHR",
+                "si.khordha@odishapolice.gov.in",
+                "SI Sahoo (Khordha PS)",
+                "POLICE_SI",
+                "Khordha Town Police Station",
+                None,
+                "KHOR",
+                "KHR",
+                os.environ.get("INIT_SI_KHR_PASS", "KhordhaEdar#2026!"),
+            ),
         ]
         for row in accounts:
             uid, email, fname, role, org, hid, psc, dc, pw = row
             conn.execute(
                 """INSERT INTO users_roles (user_id, email, full_name, role, org_name, hospital_id, ps_code, district_code, password_hash, active, created_at)
                    VALUES (?,?,?,?,?,?,?,?,?,1,?)""",
-                (uid, email, fname, role, org, hid, psc, dc, hash_password(pw), now_iso),
+                (
+                    uid,
+                    email,
+                    fname,
+                    role,
+                    org,
+                    hid,
+                    psc,
+                    dc,
+                    hash_password(pw),
+                    now_iso,
+                ),
             )
-        append_audit(conn, None, "SYSTEM_INIT", "RBAC_ACCOUNTS_BOOTSTRAPPED", {"count": len(accounts), "hospital_registry_count": conn.execute("SELECT COUNT(*) FROM hospitals").fetchone()[0]})
+        append_audit(
+            conn,
+            None,
+            "SYSTEM_INIT",
+            "RBAC_ACCOUNTS_BOOTSTRAPPED",
+            {
+                "count": len(accounts),
+                "hospital_registry_count": conn.execute(
+                    "SELECT COUNT(*) FROM hospitals"
+                ).fetchone()[0],
+            },
+        )
         conn.commit()

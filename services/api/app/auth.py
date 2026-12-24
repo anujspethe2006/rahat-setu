@@ -18,7 +18,9 @@ from fastapi import Depends, HTTPException, Request
 
 JWT_SECRET = os.environ.get("JWT_SECRET_HEX", "") or secrets.token_hex(32)
 # Stable dev secret ONLY when APP_ENV != production so uvicorn reloads preserve sessions locally
-if os.environ.get("APP_ENV", "development").lower() != "production" and not os.environ.get("JWT_SECRET_HEX"):
+if os.environ.get(
+    "APP_ENV", "development"
+).lower() != "production" and not os.environ.get("JWT_SECRET_HEX"):
     JWT_SECRET = "rahat-setu-dev-only-override-in-prod-env-64hex-0000000000000000"
 
 JWT_TTL_SECONDS = int(os.environ.get("JWT_TTL_MINUTES", "480")) * 60
@@ -31,7 +33,9 @@ _LOGIN_FAILS: dict[str, list[float]] = {}
 def hash_password(password: str, salt_hex: str | None = None) -> str:
     """Hash password with scrypt (memory-hard KDF) and random 16-byte salt."""
     salt = bytes.fromhex(salt_hex) if salt_hex else secrets.token_bytes(16)
-    dk = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=16384, r=8, p=1, dklen=32)
+    dk = hashlib.scrypt(
+        password.encode("utf-8"), salt=salt, n=16384, r=8, p=1, dklen=32
+    )
     return f"scrypt$16384$8$1${salt.hex()}${dk.hex()}"
 
 
@@ -65,25 +69,45 @@ def _b64url_decode(s: str) -> bytes:
 def create_jwt(payload: dict[str, Any], ttl_seconds: int = JWT_TTL_SECONDS) -> str:
     now = int(time.time())
     full = {**payload, "iat": now, "exp": now + ttl_seconds}
-    header = _b64url(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode("utf-8"))
+    header = _b64url(
+        json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode(
+            "utf-8"
+        )
+    )
     body = _b64url(json.dumps(full, separators=(",", ":")).encode("utf-8"))
     signing_input = f"{header}.{body}".encode("ascii")
-    sig = _b64url(hmac.new(JWT_SECRET.encode("utf-8"), signing_input, hashlib.sha256).digest())
+    sig = _b64url(
+        hmac.new(JWT_SECRET.encode("utf-8"), signing_input, hashlib.sha256).digest()
+    )
     return f"{header}.{body}.{sig}"
 
 
 def decode_jwt(token: str) -> dict[str, Any]:
     parts = token.split(".")
     if len(parts) != 3:
-        raise HTTPException(status_code=401, detail={"code": "INVALID_TOKEN", "message": "Malformed token."})
+        raise HTTPException(
+            status_code=401,
+            detail={"code": "INVALID_TOKEN", "message": "Malformed token."},
+        )
     header, body, sig = parts
     signing_input = f"{header}.{body}".encode("ascii")
-    expected_sig = _b64url(hmac.new(JWT_SECRET.encode("utf-8"), signing_input, hashlib.sha256).digest())
+    expected_sig = _b64url(
+        hmac.new(JWT_SECRET.encode("utf-8"), signing_input, hashlib.sha256).digest()
+    )
     if not hmac.compare_digest(sig, expected_sig):
-        raise HTTPException(status_code=401, detail={"code": "INVALID_TOKEN", "message": "Token signature mismatch."})
+        raise HTTPException(
+            status_code=401,
+            detail={"code": "INVALID_TOKEN", "message": "Token signature mismatch."},
+        )
     payload = json.loads(_b64url_decode(body).decode("utf-8"))
     if int(payload.get("exp", 0)) < int(time.time()):
-        raise HTTPException(status_code=401, detail={"code": "TOKEN_EXPIRED", "message": "Session expired — please sign in again."})
+        raise HTTPException(
+            status_code=401,
+            detail={
+                "code": "TOKEN_EXPIRED",
+                "message": "Session expired — please sign in again.",
+            },
+        )
     return payload
 
 
@@ -94,7 +118,10 @@ def check_login_throttle(key: str) -> None:
     if len(recent) >= MAX_LOGIN_FAILS:
         raise HTTPException(
             status_code=429,
-            detail={"code": "TOO_MANY_ATTEMPTS", "message": f"Too many failed logins. Wait {LOCKOUT_SECONDS}s and try again."},
+            detail={
+                "code": "TOO_MANY_ATTEMPTS",
+                "message": f"Too many failed logins. Wait {LOCKOUT_SECONDS}s and try again.",
+            },
         )
 
 
@@ -109,7 +136,13 @@ def clear_login_fails(key: str) -> None:
 def get_current_user(request: Request) -> dict[str, Any]:
     auth = request.headers.get("Authorization", "")
     if not auth.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail={"code": "AUTH_REQUIRED", "message": "Sign in with your authorized role account."})
+        raise HTTPException(
+            status_code=401,
+            detail={
+                "code": "AUTH_REQUIRED",
+                "message": "Sign in with your authorized role account.",
+            },
+        )
     token = auth[7:].strip()
     return decode_jwt(token)
 
@@ -125,4 +158,5 @@ def require_roles(*allowed_roles: str):
                 },
             )
         return user
+
     return _dep

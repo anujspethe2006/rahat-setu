@@ -14,14 +14,18 @@ import urllib.parse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-UA = {"User-Agent": "RAHAT-SETU-RoadSafety/2.1 (Team Savyasachi, IITM CoERS Hackathon 2027)"}
-ALLOWED_HTTPS_HOSTS = frozenset({
-    "overpass.kumi.systems",
-    "lz4.overpass-api.de",
-    "overpass.openstreetmap.fr",
-    "overpass-api.de",
-    "router.project-osrm.org",
-})
+UA = {
+    "User-Agent": "RAHAT-SETU-RoadSafety/2.1 (Team Savyasachi, IITM CoERS Hackathon 2027)"
+}
+ALLOWED_HTTPS_HOSTS = frozenset(
+    {
+        "overpass.kumi.systems",
+        "lz4.overpass-api.de",
+        "overpass.openstreetmap.fr",
+        "overpass-api.de",
+        "router.project-osrm.org",
+    }
+)
 
 
 def _https_json(
@@ -38,7 +42,9 @@ def _https_json(
     path = parsed.path or "/"
     if parsed.query:
         path = f"{path}?{parsed.query}"
-    conn = http.client.HTTPSConnection(parsed.hostname, port=parsed.port or 443, timeout=timeout)
+    conn = http.client.HTTPSConnection(
+        parsed.hostname, port=parsed.port or 443, timeout=timeout
+    )
     try:
         conn.request(method, path, body=body, headers=headers or {})
         resp = conn.getresponse()
@@ -52,10 +58,10 @@ def _https_json(
 def fetch_overpass(bbox: tuple[float, float, float, float], label: str) -> list[dict]:
     s, w, n, e = bbox
     query = (
-        f'[out:json][timeout:25];('
+        f"[out:json][timeout:25];("
         f'node["amenity"="hospital"]({s},{w},{n},{e});'
         f'way["amenity"="hospital"]({s},{w},{n},{e});'
-        f');out center 100;'
+        f");out center 100;"
     )
     data = urllib.parse.urlencode({"data": query}).encode("utf-8")
     mirrors = [
@@ -96,18 +102,20 @@ def fetch_overpass(bbox: tuple[float, float, float, float], label: str) -> list[
             lon = el.get("lon") or (el.get("center") or {}).get("lon")
             if lat is None or lon is None:
                 continue
-            out.append({
-                "osm_id": f"{el['type']}/{el['id']}",
-                "name": name,
-                "lat": round(float(lat), 6),
-                "lon": round(float(lon), 6),
-                "operator": tags.get("operator"),
-                "operator_type": tags.get("operator:type"),
-                "emergency": tags.get("emergency"),
-                "beds": tags.get("beds"),
-                "phone": tags.get("phone") or tags.get("contact:phone"),
-                "addr_city": tags.get("addr:city") or tags.get("addr:district"),
-            })
+            out.append(
+                {
+                    "osm_id": f"{el['type']}/{el['id']}",
+                    "name": name,
+                    "lat": round(float(lat), 6),
+                    "lon": round(float(lon), 6),
+                    "operator": tags.get("operator"),
+                    "operator_type": tags.get("operator:type"),
+                    "emergency": tags.get("emergency"),
+                    "beds": tags.get("beds"),
+                    "phone": tags.get("phone") or tags.get("contact:phone"),
+                    "addr_city": tags.get("addr:city") or tags.get("addr:district"),
+                }
+            )
         print(f"{label}: fetched {len(out)} named real OSM hospitals")
         return out
     except Exception as exc:
@@ -127,7 +135,10 @@ def fetch_osrm_route(lat1: float, lon1: float, lat2: float, lon2: float) -> dict
             return {
                 "distance_km": round(r["distance"] / 1000.0, 2),
                 "duration_min": round(r["duration"] / 60.0, 1),
-                "coords_latlon": [[round(c[1], 5), round(c[0], 5)] for c in r["geometry"]["coordinates"]],
+                "coords_latlon": [
+                    [round(c[1], 5), round(c[0], 5)]
+                    for c in r["geometry"]["coordinates"]
+                ],
             }
     except Exception as exc:
         print(f"OSRM ERROR ({lat1},{lon1}->{lat2},{lon2}): {exc}")
@@ -139,12 +150,19 @@ def main() -> None:
     khr = fetch_overpass((20.10, 85.55, 20.40, 85.90), "KHORDHA")
     if sng or khr:
         out_path = ROOT / "data" / "seed" / "osm_raw.json"
-        out_path.write_text(json.dumps({"sundargarh": sng, "khordha": khr}, indent=2, ensure_ascii=False), encoding="utf-8")
+        out_path.write_text(
+            json.dumps(
+                {"sundargarh": sng, "khordha": khr}, indent=2, ensure_ascii=False
+            ),
+            encoding="utf-8",
+        )
         print(f"Saved {out_path}")
         for grp, rows in [("SNG", sng[:10]), ("KHR", khr[:10])]:
             print(f"--- {grp} sample ---")
             for r in rows:
-                print(f"  {r['osm_id']} | {r['name']} ({r['lat']}, {r['lon']}) em={r['emergency']} beds={r['beds']}")
+                print(
+                    f"  {r['osm_id']} | {r['name']} ({r['lat']}, {r['lon']}) em={r['emergency']} beds={r['beds']}"
+                )
 
     if (ROOT / "data" / "seed" / "osrm_routes.json").exists():
         print("osrm_routes.json already cached; skipping OSRM refetch.")
@@ -156,16 +174,18 @@ def main() -> None:
         ("NH143_TO_RGHKL01", 21.8832, 84.9381, 22.2236, 84.8296),
         ("NH143_TO_JPRKL01", 21.8832, 84.9381, 22.2404, 84.8202),
         ("NH143_TO_IGHRKL1", 21.8832, 84.9381, 22.2566, 84.8648),
-        ("NH16_TO_CHCKORD",  20.2230, 85.6765, 20.2285, 85.6890),
-        ("NH16_TO_AIIMSB1",  20.2230, 85.6765, 20.2309, 85.7746),
-        ("NH16_TO_SUMBBR1",  20.2230, 85.6765, 20.2856, 85.7720),
-        ("NH16_TO_KALBBR1",  20.2230, 85.6765, 20.3204, 85.8180),
+        ("NH16_TO_CHCKORD", 20.2230, 85.6765, 20.2285, 85.6890),
+        ("NH16_TO_AIIMSB1", 20.2230, 85.6765, 20.2309, 85.7746),
+        ("NH16_TO_SUMBBR1", 20.2230, 85.6765, 20.2856, 85.7720),
+        ("NH16_TO_KALBBR1", 20.2230, 85.6765, 20.3204, 85.8180),
     ]
     for key, la1, lo1, la2, lo2 in pairs:
         r = fetch_osrm_route(la1, lo1, la2, lo2)
         if r:
             routes[key] = r
-            print(f"OSRM {key}: {r['distance_km']} km, {r['duration_min']} min ({len(r['coords_latlon'])} pts)")
+            print(
+                f"OSRM {key}: {r['distance_km']} km, {r['duration_min']} min ({len(r['coords_latlon'])} pts)"
+            )
     if routes:
         r_path = ROOT / "data" / "seed" / "osrm_routes.json"
         r_path.write_text(json.dumps(routes, indent=2), encoding="utf-8")

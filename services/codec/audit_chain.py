@@ -10,11 +10,19 @@ GENESIS_HASH = "0" * 64
 
 
 def hash_payload(payload: dict[str, Any]) -> str:
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+    )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def compute_event_hash(prev_hash: str, actor_role: str, event_type: str, payload_hash: str, recorded_at: str) -> str:
+def compute_event_hash(
+    prev_hash: str,
+    actor_role: str,
+    event_type: str,
+    payload_hash: str,
+    recorded_at: str,
+) -> str:
     material = f"{prev_hash}|{actor_role}|{event_type}|{payload_hash}|{recorded_at}"
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
@@ -45,4 +53,9 @@ def verify_chain(events: list[dict[str, Any]]) -> dict[str, Any]:
                 "reason": "EVENT_HASH_TAMPERED",
             }
         expected_prev = recomputed
-    return {"valid": True, "checked": len(events), "broken_at_seq": None, "reason": "OK"}
+    return {
+        "valid": True,
+        "checked": len(events),
+        "broken_at_seq": None,
+        "reason": "OK",
+    }

@@ -31,10 +31,18 @@ def build_interop_bundle(
         "resourceType": "Bundle",
         "id": f"bundle-{inc_id}",
         "meta": {
-            "profile": ["https://nrces.in/ndhm/fhir/r4/StructureDefinition/DocumentBundle"],
+            "profile": [
+                "https://nrces.in/ndhm/fhir/r4/StructureDefinition/DocumentBundle"
+            ],
             "tag": [
-                {"system": "https://rahat-setu.in/boundary", "code": "logistics_only_non_diagnostic"},
-                {"system": "https://rahat-setu.in/data-origin", "code": "SIMULATED_MVP_ADAPTER"},
+                {
+                    "system": "https://rahat-setu.in/boundary",
+                    "code": "logistics_only_non_diagnostic",
+                },
+                {
+                    "system": "https://rahat-setu.in/data-origin",
+                    "code": "SIMULATED_MVP_ADAPTER",
+                },
             ],
         },
         "type": "document",
@@ -45,36 +53,65 @@ def build_interop_bundle(
                 "resource": {
                     "resourceType": "Composition",
                     "status": "preliminary",
-                    "type": {"text": "Emergency Pre-Arrival Logistics Handoff (Non-Diagnostic)"},
+                    "type": {
+                        "text": "Emergency Pre-Arrival Logistics Handoff (Non-Diagnostic)"
+                    },
                     "title": f"RAHAT-SETU Handoff {inc_id}",
                     "date": now_iso,
                     "identifier": {"value": inc_id},
                     "subject": {"reference": f"Patient/temp-{inc_id}"},
                     "encounter": {"reference": f"Encounter/enc-{inc_id}"},
-                    "section": [{"title": "Administrative Pre-Alert", "text": {"status": "generated", "div": f"<div>Tier {tier} | Non-diagnostic flags {flags}</div>"}}],
+                    "section": [
+                        {
+                            "title": "Administrative Pre-Alert",
+                            "text": {
+                                "status": "generated",
+                                "div": f"<div>Tier {tier} | Non-diagnostic flags {flags}</div>",
+                            },
+                        }
+                    ],
                 }
             },
             {
                 "resource": {
                     "resourceType": "Patient",
                     "id": f"temp-{inc_id}",
-                    "identifier": [{"system": "https://rahat-setu.in/temp-uuid", "value": f"TEMP-{inc_id}"}],
-                    "note": [{"text": "Zero gate biometrics — deferred ABHA linking post-stabilization (PM-RAHAT rollback compliant)."}],
+                    "identifier": [
+                        {
+                            "system": "https://rahat-setu.in/temp-uuid",
+                            "value": f"TEMP-{inc_id}",
+                        }
+                    ],
+                    "note": [
+                        {
+                            "text": "Zero gate biometrics — deferred ABHA linking post-stabilization (PM-RAHAT rollback compliant)."
+                        }
+                    ],
                 }
             },
             {
                 "resource": {
                     "resourceType": "Location",
                     "id": f"loc-{inc_id}",
-                    "identifier": [{"system": "https://indiapost.gov.in/digipin", "value": dp_fmt}],
-                    "position": {"latitude": incident["lat"], "longitude": incident["lon"]},
+                    "identifier": [
+                        {"system": "https://indiapost.gov.in/digipin", "value": dp_fmt}
+                    ],
+                    "position": {
+                        "latitude": incident["lat"],
+                        "longitude": incident["lon"],
+                    },
                 }
             },
             {
                 "resource": {
                     "resourceType": "Organization",
                     "id": f"org-{hosp_id}",
-                    "identifier": [{"system": "https://facility.abdm.gov.in/hfr", "value": f"SIM-HFR-{hosp_id}"}],
+                    "identifier": [
+                        {
+                            "system": "https://facility.abdm.gov.in/hfr",
+                            "value": f"SIM-HFR-{hosp_id}",
+                        }
+                    ],
                     "name": hosp_name,
                 }
             },
@@ -82,7 +119,9 @@ def build_interop_bundle(
                 "resource": {
                     "resourceType": "Encounter",
                     "id": f"enc-{inc_id}",
-                    "status": "arrived" if incident.get("reveal_state") == "REVEALED" else "planned",
+                    "status": "arrived"
+                    if incident.get("reveal_state") == "REVEALED"
+                    else "planned",
                     "class": {"code": "EMER", "display": "emergency"},
                     "period": {"start": incident["created_at"]},
                     "serviceProvider": {"reference": f"Organization/org-{hosp_id}"},
@@ -94,7 +133,9 @@ def build_interop_bundle(
                     "id": f"obs-flags-{inc_id}",
                     "status": "preliminary",
                     "category": [{"text": "administrative-intake-note"}],
-                    "code": {"text": "Reported Crash & Logistics Flags (Non-Diagnostic)"},
+                    "code": {
+                        "text": "Reported Crash & Logistics Flags (Non-Diagnostic)"
+                    },
                     "valueString": f"MOI={flags.get('moi')}, Helmet={flags.get('helmet')}, BleedingReported={flags.get('bleeding')}, UnresponsiveReported={flags.get('unresponsive')}",
                 }
             },
@@ -102,7 +143,9 @@ def build_interop_bundle(
                 "resource": {
                     "resourceType": "Task",
                     "id": f"task-edar-{inc_id}",
-                    "status": "completed" if incident.get("edar_status") == "AUTHENTICATED" else "requested",
+                    "status": "completed"
+                    if incident.get("edar_status") == "AUTHENTICATED"
+                    else "requested",
                     "description": f"PM-RAHAT police eDAR authentication within {auth_window_hr}h statutory window",
                     "restriction": {"period": {"end": incident.get("sla_due_at")}},
                 }

@@ -20,7 +20,7 @@ from services.codec.sms_codec import NonDiagFlags
 
 DEFAULT_PRIVATE_WAIT_MIN = 45.0
 DEFAULT_TTL_HOURS = 4.0
-DEFAULT_STALE_DECAY_LAMBDA = 0.35   # exp(-lambda * max(0, age_hr - 4))
+DEFAULT_STALE_DECAY_LAMBDA = 0.35  # exp(-lambda * max(0, age_hr - 4))
 DEFAULT_UNACKED_ADMIN_MIN = 18.0
 DEFAULT_CHCL_ADMIN_MIN = 15.0
 
@@ -34,7 +34,11 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * r * math.asin(math.sqrt(a))
 
 
-def freshness_factor(last_pulse_at: str | None, now: datetime | None = None, ttl_hours: float = DEFAULT_TTL_HOURS) -> tuple[float, float, bool]:
+def freshness_factor(
+    last_pulse_at: str | None,
+    now: datetime | None = None,
+    ttl_hours: float = DEFAULT_TTL_HOURS,
+) -> tuple[float, float, bool]:
     """Return (freshness_0_to_1, age_hours, is_stale)."""
     if not last_pulse_at:
         return 0.15, 99.0, True
@@ -61,7 +65,9 @@ def estimate_drive_min(
     if corridor_drive_map and hid in corridor_drive_map:
         base_min = corridor_drive_map[hid]
     else:
-        km = haversine_km(crash_lat, crash_lon, hosp["lat"], hosp["lon"]) * 1.28  # road tortuosity factor
+        km = (
+            haversine_km(crash_lat, crash_lon, hosp["lat"], hosp["lon"]) * 1.28
+        )  # road tortuosity factor
         speed_kmh = 44.0 if hosp.get("district_code") == "SNG" else 34.0
         base_min = max(4.0, (km / speed_kmh) * 60.0)
     safe_mult = max(0.35, min(1.3, speed_multiplier))
@@ -81,16 +87,24 @@ def rank_hospitals(
 ) -> dict[str, Any]:
     """Rank hospitals using capability-gated ETDC + Blind Nearest baseline comparison."""
     severe = flags.is_severe_trigger()
-    pool = [h for h in hospitals if not district_code or h["district_code"] == district_code]
+    pool = [
+        h for h in hospitals if not district_code or h["district_code"] == district_code
+    ]
     if not pool:
         pool = hospitals
 
     # Find nearest tertiary drive time from each non-CT site for 2nd-transfer penalty
-    tertiary = [h for h in pool if h["has_ct_24x7"] and h["trauma_team"] and not h.get("forced_ct_down")]
+    tertiary = [
+        h
+        for h in pool
+        if h["has_ct_24x7"] and h["trauma_team"] and not h.get("forced_ct_down")
+    ]
 
     scored: list[dict[str, Any]] = []
     for h in pool:
-        drive_min = estimate_drive_min(crash_lat, crash_lon, h, corridor_drive_map, speed_multiplier)
+        drive_min = estimate_drive_min(
+            crash_lat, crash_lon, h, corridor_drive_map, speed_multiplier
+        )
         ct_available = bool(h["has_ct_24x7"]) and not bool(h.get("forced_ct_down"))
         trauma_ok = bool(h["trauma_team"])
         fresh, age_hr, is_stale = freshness_factor(h.get("last_pulse_at"), now=now)
@@ -110,16 +124,30 @@ def rank_hospitals(
                     for th in tertiary
                 )
                 # Use exact canonical 70m if NH-143 CHC Lahunipara matrix provided
-                if h["hospital_id"] == "CHCLAHN" and corridor_drive_map and "RGHKL01" in corridor_drive_map:
-                    nearest_t_drive = round(70.0 / max(0.35, min(1.3, speed_multiplier)), 1)
+                if (
+                    h["hospital_id"] == "CHCLAHN"
+                    and corridor_drive_map
+                    and "RGHKL01" in corridor_drive_map
+                ):
+                    nearest_t_drive = round(
+                        70.0 / max(0.35, min(1.3, speed_multiplier)), 1
+                    )
                 xfer_min = round(private_wait_min + nearest_t_drive, 1)
             else:
                 xfer_min = round(private_wait_min + 60.0, 1)
-            skip_reason = "CT_DOWN_2AM" if h.get("forced_ct_down") else "NO_CT+108_2ND_XFER_BARRED"
+            skip_reason = (
+                "CT_DOWN_2AM"
+                if h.get("forced_ct_down")
+                else "NO_CT+108_2ND_XFER_BARRED"
+            )
 
         # Admin delay (waived when pre-alert ACKed by Arogya Mitra desk)
         acked = bool(h.get("pre_acked", False))
-        admin_min = 0.0 if acked else float(h.get("unacked_admin_min", DEFAULT_UNACKED_ADMIN_MIN))
+        admin_min = (
+            0.0
+            if acked
+            else float(h.get("unacked_admin_min", DEFAULT_UNACKED_ADMIN_MIN))
+        )
         if not acked and h.get("hospital_id") == "CHCLAHN":
             admin_min = DEFAULT_CHCL_ADMIN_MIN
 
